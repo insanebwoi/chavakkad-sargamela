@@ -1,0 +1,67 @@
+/* The certificate's tiles on the left (on a phone: two rows across the top), words on the right. */
+body { display: grid; grid-template-columns: minmax(180px, 30vw) minmax(0, 1fr); min-height: 100vh; }
+.tiles { position: sticky; top: 0; height: 100vh; background: url("/assets/img/tiles.svg") left top / 200% auto; }
+main { display: flex; flex-direction: column; min-height: 100vh; padding: clamp(24px, 5vh, 56px) clamp(20px, 6vw, 88px) 24px; }
+.inner { width: 100%; max-width: 720px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.logos { width: min(330px, 66%); height: auto; }
+.lang { flex: none; border: 0; background: none; padding: 10px 0; color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.complex { margin: clamp(24px, 5vh, 48px) 0 4px; font: 500 20px/1.3 "Anek SC", var(--ui); }
+.title { display: block; width: min(520px, 100%); height: auto; margin-left: -4px; }
+h1 { margin: 28px 0 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.35; font-weight: 600; text-wrap: balance; }
+#find { margin-top: 20px; }
+label { display: block; font-weight: 500; margin-bottom: 6px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.row input { min-height: 54px; font-size: 20px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.row input::placeholder { color: #a59f95; font-weight: 400; }
+.row .btn { min-height: 54px; min-width: 110px; }
+.hint { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+form .status { margin-top: 10px; }
+
+.result { margin-top: 12px; padding-top: 24px; border-top: 1.5px solid var(--line); scroll-margin-top: 12px; }
+.result h2 { margin: 0; font-size: clamp(24px, 4vw, 34px); line-height: 1.25; font-weight: 600; color: var(--blue); overflow-wrap: anywhere; }
+.result .won { margin: 4px 0 0; font-weight: 500; }
+.result .from { margin: 0; color: var(--muted); }
+#sheet { display: block; width: 100%; height: auto; aspect-ratio: 842.25 / 595.5; margin: 18px 0; background: var(--cream); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(35 31 32 / .1); }
+.dl { display: flex; flex-wrap: wrap; gap: 10px; }
+.dl .btn { flex: 1 1 180px; min-height: 52px; }
+footer { margin-top: auto; padding-top: 40px; color: var(--muted); font-size: 14px; }
+footer a { color: inherit; }
+
+/* certificate | poster */
+.switch { display: flex; gap: 24px; margin-top: 18px; border-bottom: 1.5px solid var(--line); }
+.switch a { padding: 8px 0 10px; margin-bottom: -1.5px; color: var(--muted); font-weight: 500; text-decoration: none; border-bottom: 3px solid transparent; }
+.switch a:hover { color: var(--ink); }
+.switch a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--blue); }
+
+/* poster page */
+#step1 { margin: 0; }
+h1:focus { outline: none; }
+fieldset { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: 8px; font-weight: 500; }
+.field { margin-top: 20px; }
+.field input, .field select { min-height: 50px; }
+.status.err:empty { min-height: 0; }
+.big { width: 100%; min-height: 54px; margin-top: 26px; }
+.who { margin: 6px 0 0; font-weight: 500; }
+.photo { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 24px; margin: 18px 0; align-items: start; }
+#window { display: block; width: 100%; aspect-ratio: 572 / 663; border-radius: 18px; }
+#window.movable { cursor: grab; touch-action: none; }
+#window.movable:active { cursor: grabbing; }
+.photo-tools { display: grid; gap: 12px; }
+.photo-tools label { margin: 0; }
+.photo-tools label.btn { font-weight: 600; }
+.photo-tools .status { min-height: 0; }
+#avatars > span { display: block; margin-bottom: 6px; font-weight: 500; }
+input[type="range"] { padding: 0; accent-color: var(--blue); }
+.check { display: flex; align-items: flex-start; gap: 8px; }
+.check input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--blue); }
+#poster { display: block; width: 100%; max-width: 520px; height: auto; margin: 18px 0; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(35 31 32 / .1); }
+
+@media (max-width: 760px) {
+  body { display: block; }
+  .tiles { position: static; height: 25vw; background-size: 100% auto; }
+  main { min-height: calc(100vh - 25vw); padding-top: 22px; }
+  .photo { grid-template-columns: minmax(0, 1fr); }
+  #window { max-width: 230px; margin: 0 auto; }
+}

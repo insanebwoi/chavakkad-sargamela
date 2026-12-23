@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · Madrasa Sargamela</title>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <div class="strip" aria-hidden="true"></div>
+
+  <form class="gate" id="gate" hidden>
+    <h1>Sargamela admin</h1>
+    <p>For the organising team of the Chavakkad Complex.</p>
+    <label class="field"><span>Team passcode</span><input id="pass" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary">Open</button>
+    <p class="status" id="gate-status" role="status"></p>
+  </form>
+
+  <div class="wrap" id="app" hidden>
+    <header class="top">
+      <h1>Sargamela admin <span id="complex-name"></span></h1>
+      <nav class="tabs" role="tablist">
+        <button role="tab" id="tab-add" aria-controls="add">Add winners</button>
+        <button role="tab" id="tab-reg" aria-controls="reg">Certificates <span id="total"></span></button>
+        <button role="tab" id="tab-pos" aria-controls="pos">Posters</button>
+        <button role="tab" id="tab-set" aria-controls="set">Settings</button>
+      </nav>
+      <button class="plain" id="lock">Lock</button>
+    </header>
+    <p class="notice" id="notice" hidden><span id="notice-text"></span><button type="button" id="notice-go">Add them in Settings</button></p>
+
+    <div class="grid">
+      <div class="panel" id="add" role="tabpanel" aria-labelledby="tab-add">
+        <section>
+          <h2>Item</h2>
+          <div class="pick cats" id="cats"></div>
+          <div class="pick" id="items"></div>
+        </section>
+        <section id="winners-box">
+          <h2 id="winners-title">Winners</h2>
+          <p class="help">For a group item, put one name on each line. Every child gets their own certificate.</p>
+          <div class="winner heads"><span>Position</span><span>Grade</span><span>Name</span><span>Madrasa</span></div>
+          <div id="winners"></div>
+          <div class="save-row"><button class="btn" id="add-row" type="button">Add a row</button></div>
+          <div class="save-row">
+            <button class="btn primary" id="save" type="button">Save certificates</button>
+            <p class="status" id="save-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <section>
+          <details id="many">
+            <summary>Add many winners from Excel</summary>
+            <p class="help">Copy the rows in Excel or Google Sheets and paste them here, or choose a CSV file. Columns: Name, Item, Category, Position, Grade, Madrasa. The item can be its code number from the manual, and then the category can stay empty.</p>
+            <textarea id="bulk" rows="7" spellcheck="false" aria-label="Winners, one per line"></textarea>
+            <div class="line" style="margin:10px 0">
+              <button class="btn" type="button" id="bulk-choose">Choose a CSV file</button>
+              <button class="plain" type="button" id="bulk-sample">Download a sample</button>
+              <input id="bulk-file" type="file" accept=".csv,.tsv,.txt,text/csv" hidden>
+            </div>
+            <div class="scroll" id="bulk-scroll" hidden><table><thead><tr><th>Name</th><th>Item</th><th>Position</th><th>Madrasa</th></tr></thead><tbody id="bulk-rows"></tbody></table></div>
+            <div class="save-row">
+              <button class="btn primary" id="bulk-save" type="button" disabled>Save certificates</button>
+              <p class="status" id="bulk-status" role="status" aria-live="polite"></p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div class="panel" id="reg" role="tabpanel" aria-labelledby="tab-reg" hidden>
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search" aria-label="Search name, item or number">
+          <select id="f-cat" aria-label="Category"></select>
+          <select id="f-mad" aria-label="Madrasa"></select>
+        </div>
+        <p class="help" id="local-note" hidden>This is the test copy. Links made here open only on this computer, so make the real certificates on the online site.</p>
+        <div class="bulkbar" id="bulkbar">
+          <b id="picked"></b>
+          <button class="btn primary" type="button" id="print">Print</button>
+          <button class="btn" type="button" id="download">Download PDF</button>
+          <button class="btn" type="button" id="links">Copy links</button>
+          <button class="btn" type="button" id="csv">Download list</button>
+          <button class="plain" type="button" id="none">Clear</button>
+        </div>
+        <div class="scroll reg">
+          <table>
+            <thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>Winner</th><th>Item</th><th>Position</th><th>Number</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p class="empty" id="empty"></p>
+        </div>
+      </div>
+
+      <div class="panel" id="pos" role="tabpanel" aria-labelledby="tab-pos" hidden>
+        <section>
+          <h2>Results poster</h2>
+          <p class="help">First, second and third of one item on one poster, taken from the saved certificates. For a poster of one child, press Poster beside the name in Certificates.</p>
+          <p class="help" id="p-nodate" hidden>Posters have no date or place yet. <button type="button" class="plain" id="p-dates">Add them in Settings</button></p>
+          <div id="p-items"></div>
+        </section>
+        <section id="p-box" hidden>
+          <h2 id="p-title"></h2>
+          <div id="p-entries"></div>
+          <p class="help" id="p-note"></p>
+          <div class="save-row"><button class="btn primary" type="button" id="p-share">Send on WhatsApp</button><button class="btn" type="button" id="p-download">Download</button></div>
+          <label class="field" style="margin-top:18px"><span>Message to send with the poster</span><textarea id="p-caption" rows="8" spellcheck="false"></textarea></label>
+          <button class="btn" type="button" id="p-copy">Copy message</button>
+          <input id="p-file" type="file" accept="image/*" hidden>
+        </section>
+      </div>
+
+      <div class="panel" id="set" role="tabpanel" aria-labelledby="tab-set" hidden>
+        <section>
+          <h2>Signatures and seal</h2>
+          <p class="help">Take a photo or scan on white paper. The paper is removed and only the ink is kept.</p>
+          <div class="pics" id="pics"></div>
+          <div class="two">
+            <label class="field"><span>Name of the Convener</span><input id="s-name1" maxlength="60"></label>
+            <label class="field"><span>Name of the Chairman</span><input id="s-name2" maxlength="60"></label>
+          </div>
+          <div class="save-row"><button class="btn primary" type="button" id="s-save3">Save settings</button></div>
+        </section>
+        <section>
+          <h2>Certificate design</h2>
+          <p class="help">Choose one. It applies to every certificate at once, also those already sent.</p>
+          <div class="designs" id="designs"></div>
+          <label class="tick"><input type="checkbox" id="s-qr"> Show the QR code and link to the e-certificate</label>
+        </section>
+        <section>
+          <h2>Certificate</h2>
+          <label class="field"><span>Name of the complex, above the title</span><input id="s-complex" maxlength="80"></label>
+          <div class="field"><span>Position, category and item are written in</span>
+            <label class="radio"><input type="radio" name="s-lang" value="en"> English</label>
+            <label class="radio"><input type="radio" name="s-lang" value="ml"> മലയാളം</label>
+          </div>
+          <label class="field"><span>Madrasas of the complex, one on each line: English | Malayalam</span><textarea id="s-mad" rows="8"></textarea></label>
+          <div class="save-row"><button class="btn primary" type="button" id="s-save">Save settings</button></div>
+        </section>
+        <section>
+          <h2>Posters</h2>
+          <div class="two">
+            <label class="field"><span>Date of the Sargamela</span><input id="s-date" type="date"></label>
+            <label class="field"><span>Place, one or two short lines</span><textarea id="s-venue" rows="2"></textarea></label>
+          </div>
+          <label class="field"><span>Name of the complex in English, at the bottom</span><input id="s-footer" maxlength="60"></label>
+          <div class="save-row"><button class="btn primary" type="button" id="s-save2">Save settings</button></div>
+        </section>
+        <section>
+          <h2>Printing on ready-printed paper</h2>
+          <p class="help">If the coloured design is printed first at a press, print the empty design there, then add only the winners' details with an office printer. Do one test on plain paper and hold it against a printed sheet. If the words sit off, enter how far to move them. A minus number moves left or up. 1st, 2nd, 3rd or the grade is added with the winner's details. The Poster design is gold on ready-printed paper, whatever the result.</p>
+          <div class="line">
+            <label class="mm">Right, mm<input id="dx" type="number" step="0.5" value="0"></label>
+            <label class="mm">Down, mm<input id="dy" type="number" step="0.5" value="0"></label>
+          </div>
+          <div class="save-row">
+            <button class="btn" type="button" id="blank">Download empty design</button>
+            <button class="btn" type="button" id="test">Print a test</button>
+            <button class="btn" type="button" id="details">Print details of selected</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="preview">
+        <canvas id="sheet" width="1684" height="1191" role="img" aria-label="Certificate preview"></canvas>
+        <canvas id="poster-sheet" width="1620" height="2025" role="img" aria-label="Poster preview" hidden></canvas>
+        <div class="line" id="stepper"><button class="btn" type="button" id="prev" aria-label="Previous certificate">‹</button><span id="where"></span><button class="btn" type="button" id="next" aria-label="Next certificate">›</button></div>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="edit">
+    <form method="dialog" id="edit-form">
+      <h2>Correct a certificate</h2>
+      <p class="help" id="e-no"></p>
+      <label class="field"><span>Name</span><input id="e-name" required maxlength="120"></label>
+      <label class="field"><span>Madrasa</span><input id="e-madrasa" list="madrasas" required maxlength="140"></label>
+      <div class="two">
+        <label class="field"><span>Position</span><select id="e-position"></select></label>
+        <label class="field"><span>Grade</span><select id="e-grade"></select></label>
+      </div>
+      <p class="status" id="e-status" role="status"></p>
+      <div class="line"><button class="btn primary" id="e-save">Save</button><button class="btn" type="button" id="e-cancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="crop-box">
+    <h2>Position the photo</h2>
+    <p class="help">Drag to move it.</p>
+    <canvas id="crop"></canvas>
+    <label>Size<input id="crop-zoom" type="range" min="1" max="3" step="0.01"></label>
+    <label class="check"><input id="crop-cut" type="checkbox"><span id="crop-cut-text">Remove the background</span></label>
+    <button class="btn primary" type="button" id="crop-done">Done</button>
+  </dialog>
+  <datalist id="madrasas"></datalist>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

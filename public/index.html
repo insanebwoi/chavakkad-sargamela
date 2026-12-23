@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>മദ്റസ സർഗ്ഗമേള സർട്ടിഫിക്കറ്റ് · KNM ചാവക്കാട് കോംപ്ലക്സ്</title>
+  <meta name="description" content="Download your Madrasa Sargamela certificate of merit, KNM Chavakkad Complex.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/public.css">
+</head>
+<body>
+  <div class="tiles" aria-hidden="true"></div>
+  <main>
+    <div class="inner">
+      <div class="bar">
+        <img class="logos" src="/assets/img/logos.webp" width="900" height="150" alt="KNM വിദ്യാഭ്യാസ ബോർഡ്, മദ്റസ സർഗ്ഗമേള, MSM ബാലവേദി">
+        <button class="lang" id="lang" type="button">English</button>
+      </div>
+      <p class="complex">KNM ചാവക്കാട് കോംപ്ലക്സ്</p>
+      <img class="title" src="/assets/img/title.webp" width="1100" height="281" alt="മദ്റസ സർഗ്ഗമേള">
+      <nav class="switch"><a href="/" aria-current="page" data-t="navCert">സർട്ടിഫിക്കറ്റ്</a><a href="/poster" data-t="navPoster">പോസ്റ്റർ</a></nav>
+
+      <h1 data-t="heading">നിങ്ങളുടെ ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് ചെയ്യാം</h1>
+      <form id="find" autocomplete="off">
+        <label for="no" data-t="label">സർട്ടിഫിക്കറ്റ് നമ്പർ</label>
+        <div class="row">
+          <input id="no" placeholder="CKD/29/583027" autocapitalize="characters" spellcheck="false" aria-describedby="hint status">
+          <button class="btn primary" id="go" data-t="find">കാണുക</button>
+        </div>
+        <p class="hint" id="hint" data-t="hint">നമ്പർ സർട്ടിഫിക്കറ്റിന്റെ താഴെ കാണാം.</p>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="result" id="result" hidden aria-labelledby="r-name">
+        <h2 id="r-name" tabindex="-1"></h2>
+        <p class="won" id="r-won"></p>
+        <p class="from" id="r-from"></p>
+        <canvas id="sheet" width="1684" height="1191" role="img"></canvas>
+        <div class="dl">
+          <button class="btn primary" id="pdf" type="button" data-t="pdf">ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് (PDF)</button>
+          <button class="btn" id="png" type="button" data-t="png">ചിത്രം ഡൗൺലോഡ്</button>
+          <button class="btn" id="share" type="button" data-t="share" hidden>ഷെയർ ചെയ്യുക</button>
+          <a class="btn" id="to-poster" data-t="poster">അഭിനന്ദന പോസ്റ്റർ ഉണ്ടാക്കുക</a>
+        </div>
+      </section>
+    </div>
+    <footer>© 2026 · Developed by <a href="https://delogen.com">Delogen</a></footer>
+  </main>
+  <script type="module" src="/js/public.js"></script>
+</body>
+</html>

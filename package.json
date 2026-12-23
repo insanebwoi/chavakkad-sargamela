@@ -1,0 +1,11 @@
+{
+  "name": "chavakkad-sargamela-certificates",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node tools/dev-server.mjs",
+    "test": "node --test tools/api.test.mjs"
+  }
+}

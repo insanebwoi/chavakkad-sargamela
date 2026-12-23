@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [{ "name": "chavakkad-certificates", "runtimeExecutable": "node", "runtimeArgs": ["tools/dev-server.mjs"], "port": 4180 }] }

@@ -1,0 +1,12 @@
+node_modules/
+.data/
+.env*
+.vercel/
+.DS_Store
+__pycache__/
+
+# the real signatures and seal, and every file that shows them, stay on this computer
+print/*
+!print/letterhead/
+print/letterhead/*signed*
+!print/Sample overlay*
