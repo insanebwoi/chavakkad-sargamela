@@ -1,10 +1,11 @@
-// The public poster page: details → photo → poster. Opened from a certificate (/poster?no=CKD/29/583027)
+// The public poster page: details → photo → poster. Opened from a certificate (/poster?no=KNM/SM/2026/5830)
 // the details are already known, so it starts at the photo. The poster itself is only shown at the end.
 import { SARGAMELA } from './events.js';
 import { positionText, itemName, categoryName, save, safeName } from './cert-render.js';
 import { madrasaList, madrasaName } from './madrasas.js';
-import { paintPoster, toJpeg, toneOf, resultOf, avatarFor, warmUp, caption, mark } from './poster-render.js';
-import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster } from './photo.js';
+import { find } from './offline.js';
+import { paintPoster, toJpeg, toneOf, avatarFor, warmUp, caption, mark } from './poster-render.js';
+import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster, fitShot, turnShot, showCut } from './photo.js';
 
 const T = {
   ml: {
@@ -12,9 +13,9 @@ const T = {
     h1: 'വിജയിയുടെ വിവരങ്ങൾ', h2: 'ഫോട്ടോ ചേർക്കുക', h3: 'പോസ്റ്റർ തയ്യാർ',
     result: 'ഫലം', item: 'മത്സര ഇനം', name: 'പേര്', madrasa: 'മദ്റസ', choose: 'മദ്റസ തിരഞ്ഞെടുക്കുക', next: 'അടുത്തത്: ഫോട്ടോ',
     eItem: 'മത്സര ഇനം തിരഞ്ഞെടുക്കുക.', eName: 'വിജയിയുടെ പേര് എഴുതുക.', eMadrasa: 'മദ്റസ തിരഞ്ഞെടുക്കുക.',
-    hintNone: 'മുഖം വ്യക്തമായി കാണുന്ന ഫോട്ടോ ചേർക്കാം. ഫോട്ടോ ഇല്ലെങ്കിൽ ഈ ചിത്രം പോസ്റ്ററിൽ വരും.', hintSet: 'ഫോട്ടോ വലിച്ചു നീക്കി സ്ഥാനം ശരിയാക്കാം.',
-    pick: 'ഫോട്ടോ തിരഞ്ഞെടുക്കുക', change: 'ഫോട്ടോ മാറ്റുക', remove: 'ഫോട്ടോ ഒഴിവാക്കുക', zoom: 'വലുപ്പം', cut: 'പശ്ചാത്തലം നീക്കുക',
-    avatar: 'ഫോട്ടോ ഇല്ലെങ്കിൽ വരുന്ന ചിത്രം', common: 'പൊതുവായത്', girl: 'പെൺകുട്ടി',
+    hintNone: 'മുഖം വ്യക്തമായി കാണുന്ന ഫോട്ടോ ചേർക്കാം. ഫോട്ടോ ഇല്ലെങ്കിൽ ഈ ചിത്രം പോസ്റ്ററിൽ വരും.', hintSet: 'ഫോട്ടോ വലിച്ചു നീക്കാം, വലുപ്പം മാറ്റാം.',
+    pick: 'ഫോട്ടോ തിരഞ്ഞെടുക്കുക', change: 'ഫോട്ടോ മാറ്റുക', remove: 'ഫോട്ടോ ഒഴിവാക്കുക', zoom: 'വലുപ്പം', turn: 'തിരിക്കുക', fit: 'ആദ്യത്തെ പോലെ', cut: 'പശ്ചാത്തലം നീക്കുക',
+    avatar: 'ഫോട്ടോ ഇല്ലെങ്കിൽ വരുന്ന ചിത്രം', common: 'പൊതുവായത്', boy: 'ആൺകുട്ടി', girl: 'പെൺകുട്ടി',
     cutting: 'പശ്ചാത്തലം നീക്കുന്നു…', failed: 'പശ്ചാത്തലം നീക്കാനായില്ല. യഥാർത്ഥ ഫോട്ടോ ഉപയോഗിക്കും.', noPerson: 'ഫോട്ടോയിൽ ആളെ കണ്ടെത്താനായില്ല. യഥാർത്ഥ ഫോട്ടോ ഉപയോഗിക്കും.',
     notImage: 'ഇത് ഫോട്ടോ അല്ല. JPG അല്ലെങ്കിൽ PNG തിരഞ്ഞെടുക്കുക.', badImage: 'ഈ ഫോട്ടോ തുറക്കാനായില്ല. മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക.',
     back: 'തിരികെ', make: 'പോസ്റ്റർ തയ്യാറാക്കുക', making: 'പോസ്റ്റർ തയ്യാറാക്കുന്നു…', makeFail: 'പോസ്റ്റർ തയ്യാറാക്കാനായില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കുക.',
@@ -29,9 +30,9 @@ const T = {
     h1: 'Winner details', h2: 'Add a photo', h3: 'Your poster is ready',
     result: 'Result', item: 'Item', name: 'Name', madrasa: 'Madrasa', choose: 'Choose the madrasa', next: 'Next: photo',
     eItem: 'Choose the item.', eName: 'Type the winner’s name.', eMadrasa: 'Choose the madrasa.',
-    hintNone: 'Choose a photo where the face is clear. Without a photo, this picture goes on the poster.', hintSet: 'Drag the photo to position it.',
-    pick: 'Choose a photo', change: 'Change photo', remove: 'Remove photo', zoom: 'Size', cut: 'Remove the background',
-    avatar: 'Picture used without a photo', common: 'Common', girl: 'Girl',
+    hintNone: 'Choose a photo where the face is clear. Without a photo, this picture goes on the poster.', hintSet: 'Crop the photo: drag to move it, and change its size below.',
+    pick: 'Choose a photo', change: 'Change photo', remove: 'Remove photo', zoom: 'Size', turn: 'Turn', fit: 'Fit again', cut: 'Remove the background',
+    avatar: 'Picture used without a photo', common: 'Common', boy: 'Boy', girl: 'Girl',
     cutting: 'Removing the background…', failed: 'The background could not be removed. The original photo is used.', noPerson: 'No person was found in the photo. The original photo is used.',
     notImage: 'That is not a photo. Choose a JPG or PNG.', badImage: 'That photo could not be opened. Choose another one.',
     back: 'Back', make: 'Make the poster', making: 'Making the poster…', makeFail: 'The poster could not be made. Check the internet and try again.',
@@ -100,7 +101,6 @@ $('results').addEventListener('click', (e) => {
   const r = RESULTS[e.target.closest('[data-r]')?.dataset.r];
   if (!r) return;
   [winner.position, winner.grade] = r;
-  warmUp(resultOf(winner));
   renderForm();
 });
 $('cats').addEventListener('click', (e) => {
@@ -146,6 +146,7 @@ function renderPhoto() {
   $('photo-hint').textContent = t(shot ? 'hintSet' : 'hintNone');
   $('choose').textContent = t(shot ? 'change' : 'pick');
   $('drop').hidden = $('zoom-box').hidden = !shot;
+  $('turn').disabled = !!shot && shot.cut === undefined; // still looking for the person
   $('cut-box').hidden = !shot?.cut;
   $('cut').checked = !!shot?.useCut;
   $('avatars').hidden = !!shot;
@@ -169,6 +170,9 @@ async function usePhoto(file) {
     $('make').disabled = false;
   }
   shot = mine;
+  cutOut(mine);
+}
+function cutOut(mine) {
   photoNote = 'cutting';
   renderPhoto();
   cutting = removeBackground(mine).then((how) => {
@@ -186,13 +190,17 @@ $('window').addEventListener('drop', (e) => {
   e.preventDefault();
   usePhoto(e.dataTransfer.files[0]);
 });
+$('less').addEventListener('click', () => drawWindow.zoomBy(1 / 1.1));
+$('more').addEventListener('click', () => drawWindow.zoomBy(1.1));
+$('fit').addEventListener('click', () => (fitShot(shot), drawWindow()));
+$('turn').addEventListener('click', () => (turnShot(shot), cutOut(shot)));
 $('drop').addEventListener('click', () => {
   shot = null;
   photoNote = '';
   renderPhoto();
 });
 $('cut').addEventListener('change', () => {
-  shot.useCut = $('cut').checked;
+  showCut(shot, $('cut').checked);
   drawWindow();
 });
 $('avatars').addEventListener('click', (e) => {
@@ -209,7 +217,7 @@ $('make').addEventListener('click', async () => {
   $('make').disabled = true;
   $('make').textContent = t('making');
   try {
-    if (shot && shot.cut === undefined) await cutting;
+    if (shot?.useCut && shot.cut === undefined) await cutting;
     const canvas = document.createElement('canvas');
     await paintPoster(canvas, winner, { shot, avatar }, info);
     blob = await toJpeg(canvas);
@@ -257,9 +265,10 @@ try { if (localStorage.getItem('sg-lang') === 'en') lang = 'en'; } catch {}
 try {
   const no = new URLSearchParams(location.search).get('no');
   if (no) {
-    const res = await fetch('/api/certificates?verify=' + encodeURIComponent(no));
-    if (res.ok) {
-      const data = await res.json();
+    // without internet, or before it was sent, the team's own device has the certificate
+    const res = await fetch('/api/certificates?verify=' + encodeURIComponent(no)).catch(() => null);
+    const data = res?.ok ? await res.json() : await find(no, res?.status === 404);
+    if (data) {
       winner = data.cert;
       info = data.design;
       fromCertificate = true;
@@ -267,14 +276,14 @@ try {
     }
   }
   if (!info) {
-    const res = await fetch('/api/settings?public');
-    if (!res.ok) throw new Error(res.status);
-    info = await res.json();
+    const res = await fetch('/api/settings?public').catch(() => null);
+    info = res?.ok ? await res.json() : (await find())?.design;
+    if (!info) throw new Error('No settings');
   }
   setLang(lang);
   if (fromCertificate) show(2);
   else if (no) $('page-status').textContent = t('notFound');
-  warmUp(resultOf(winner));
+  warmUp();
 } catch (e) {
   console.error(e);
   setLang(lang);

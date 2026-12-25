@@ -1,10 +1,14 @@
-// The admin panel: add winners, keep the register, print, share links, and set the design up.
+// The admin panel: add students, keep the register, print, share links, and set the certificate up.
+// Everything is kept on this device first and then sent, so it all works without internet too (see offline.js).
 import { SARGAMELA } from './events.js';
-import { TEMPLATES, DEFAULT_TEMPLATE, certLink, paint, prepare, toPdf, save, safeName, positionText, itemName, categoryName, categoryOf } from './cert-render.js';
+import { PAPER, a4 } from './cert-pdf.js';
+import { certLink, paint, prepare, TOP, toPdf, save, safeName, positionText, itemName, categoryName, categoryOf } from './cert-render.js';
 import { readList } from './import-list.js';
 import { fold, listedName, madrasaList } from './madrasas.js';
 import { postersTab } from './admin-posters.js';
 import { inkOnly } from './ink.js';
+import { PICTURES, newNumber, person, settingsChange } from './rules.js';
+import * as offline from './offline.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -15,7 +19,7 @@ const store = {
   set: (k, v) => { try { v === null ? localStorage.removeItem('sg-admin:' + k) : localStorage.setItem('sg-admin:' + k, JSON.stringify(v)); } catch {} },
 };
 
-const TABS = ['add', 'reg', 'pos', 'set'];
+const TABS = ['add', 'reg', 'prt', 'pos', 'set'];
 let pass = '';
 let saved = [];
 let settings = null;
@@ -25,10 +29,12 @@ let item = '';
 let category = 'kids';
 let shownAt = 0; // which certificate the preview shows
 const selected = new Set();
-const freshRows = () => ['1', '2', '3'].map((position) => ({ position, grade: '', name: '', madrasa: '' }));
+// first, second, third, and a row for the other students, who get a grade
+const freshRows = () => [...['1', '2', '3'].map((position) => ({ position, grade: '', name: '', madrasa: '' })), { position: '', grade: 'A', name: '', madrasa: '' }];
 let draft = freshRows();
 
 /* ── talking to the server ── */
+const HERE = /^(localhost|127\.|\[::1\])/.test(location.hostname); // the copy on this computer, not the online site
 async function api(path, method = 'GET', body) {
   let res;
   try {
@@ -36,11 +42,13 @@ async function api(path, method = 'GET', body) {
       method,
       headers: { 'X-Passcode': encodeURIComponent(pass), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
     });
   } catch {
-    throw new Error('No connection to the server. Check the internet and try again.');
+    throw new Error(HERE ? 'The program on this computer is not running.' : 'No internet connection.');
   }
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error('No connection to the site.'); // some other page answered, such as a Wi-Fi sign-in
   if (!res.ok) throw Object.assign(new Error(data.error || `The server answered ${res.status}.`), { status: res.status });
   return data;
 }
@@ -72,13 +80,28 @@ function job(id, fn) {
 }
 
 /* ── opening ── */
+const locked = (text) => {
+  $('gate').hidden = false;
+  $('app').hidden = true;
+  status('gate-status', text, text && 'err');
+  $('pass').focus();
+};
 async function open(p, typed) {
   pass = p;
   if (typed) status('gate-status', 'Opening…');
   try {
-    const [reg, set] = await Promise.all([api('certificates'), api('settings')]);
-    saved = reg.records;
-    await useSettings(set);
+    const known = await offline.opensWith(p);
+    // with a copy on this device the panel opens at once, and asks the server afterwards
+    if (known !== 'yes') {
+      try {
+        await offline.send(api, { fresh: true });
+        await offline.rememberPass(p);
+      } catch (e) {
+        if (e.status === 401) store.set('pass', null);
+        throw e.status ? e : new Error(known === 'no' ? 'That passcode is not right.' : `${e.message} The panel needs it the first time on this device.`);
+      }
+    }
+    await refresh();
     store.set('pass', p);
     $('gate').hidden = true;
     $('app').hidden = false;
@@ -86,11 +109,101 @@ async function open(p, typed) {
     renderWinners();
     renderRegister();
     show(saved.length ? 'reg' : 'add');
+    if (known === 'yes') await sync(true);
+    else said('');
+    ready();
   } catch (e) {
-    if (e.status === 401) store.set('pass', null);
-    $('gate').hidden = false;
-    status('gate-status', e.message, 'err');
-    $('pass').focus();
+    console.error(e);
+    locked(e.message);
+  }
+}
+
+/* ── keeping and sending ── */
+let waiting = 0;
+/** Shows what is on this device now: the last copy from the server with the changes made here. */
+async function refresh(all) {
+  const now = await offline.read();
+  waiting = now.waiting;
+  const moreRecords = JSON.stringify(now.records) !== JSON.stringify(saved);
+  const newSettings = JSON.stringify(now.settings) !== JSON.stringify(settings);
+  saved = now.records;
+  for (const no of selected) if (!saved.some((r) => r.no === no)) selected.delete(no);
+  if (newSettings || all) await useSettings(now.settings, all);
+  return moreRecords || newSettings;
+}
+let trouble = null; // why the last try to send failed
+let offlineReady = false;
+function said(state) {
+  const n = many(waiting, 'change');
+  $('net').className = state || (trouble ? 'off' : '');
+  $('net').textContent =
+    state === 'busy' ? (waiting ? `Sending ${n}…` : 'Checking…')
+    : trouble?.stuck ? `${n} not sent: ${trouble.message}`
+    : trouble?.status ? `${waiting ? n + ' not sent yet. ' : ''}${trouble.message}`
+    : trouble && HERE ? `${trouble.message}${waiting ? ` ${n} not sent yet` : ''}`
+    : trouble ? (waiting ? `Offline. ${n} will be sent when you are online` : 'Offline. You can keep working')
+    : (HERE ? 'Saved on this computer' : 'All saved online') + (offlineReady ? ' · works offline' : '');
+}
+let sending = null;
+/** Sends what is waiting; with `fresh`, also gets what others changed. Never throws. */
+function sync(fresh = false) {
+  if (sending) return sending.then(() => (waiting || fresh ? sync(fresh) : undefined));
+  if (waiting || fresh) said('busy');
+  sending = (async () => {
+    try {
+      const news = await offline.send(api, { fresh });
+      trouble = null;
+      if (news.length) toast(news.join(' '), true);
+    } catch (e) {
+      trouble = e;
+    }
+    try {
+      if (await refresh()) {
+        renderRegister();
+        draw();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    said('');
+    if (trouble?.status === 401) {
+      store.set('pass', null);
+      locked('The passcode was changed. Type the new one. Nothing is lost.');
+    }
+  })().finally(() => (sending = null));
+  return sending;
+}
+/** Keeps changes on this device, shows them, and sends them. Waits for the answer a moment only: they are safe already. */
+async function keepChange(...changes) {
+  await offline.change(...changes);
+  await refresh();
+  await Promise.race([sync(), new Promise((r) => setTimeout(r, 4000))]);
+}
+let lastFresh = Date.now();
+const again = (e) => {
+  if ($('app').hidden || document.hidden) return;
+  const fresh = e?.type === 'online' || !!trouble || Date.now() - lastFresh > 60000;
+  if (fresh) lastFresh = Date.now();
+  if (fresh || waiting) sync(fresh);
+};
+addEventListener('online', again);
+addEventListener('offline', () => !$('app').hidden && sync(true));
+document.addEventListener('visibilitychange', again);
+setInterval(again, 30000);
+$('net').addEventListener('click', () => sync(true));
+
+/** Puts the site itself on this device too. */
+async function ready() {
+  navigator.storage?.persist?.().catch(() => {}); // so the browser does not clear it when it needs room
+  if (!navigator.serviceWorker) return;
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    const { active } = await navigator.serviceWorker.ready;
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => ((offlineReady = true), said(sending ? 'busy' : ''));
+    active.postMessage('refresh', [port2]);
+  } catch (e) {
+    console.error(e);
   }
 }
 $('gate').addEventListener('submit', (e) => {
@@ -98,12 +211,14 @@ $('gate').addEventListener('submit', (e) => {
   open($('pass').value, true);
 });
 $('lock').addEventListener('click', () => {
+  if (waiting && !confirm(`${many(waiting, 'change is', 'changes are')} not sent yet. They stay on this device and are sent the next time you open the panel here. Lock now?`)) return;
   store.set('pass', null);
   location.reload();
 });
 
 function show(which) {
   tab = which;
+  if (tab !== 'prt') $('prt-more').hidden = true;
   for (const t of TABS) {
     $(t).hidden = t !== which;
     $('tab-' + t).setAttribute('aria-selected', t === which);
@@ -115,7 +230,7 @@ for (const t of TABS) $('tab-' + t).addEventListener('click', () => show(t));
 $('notice-go').addEventListener('click', () => show('set'));
 
 /* ── preview ── */
-const SAMPLE = { name: 'Name of the winner', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'CKD/29/000000' };
+const SAMPLE = { name: 'Name of the student', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'KNM/SM/2026/0000' };
 /** A row of the form → one winner for each name written in it. */
 const namesOf = (row) => row.name.split('\n').map((n) => norm(n.replace(/^\s*\d+\s*[.)-]\s*/, ''))).filter(Boolean);
 const drafted = () => draft.flatMap((d) => namesOf(d).map((name) => ({ name, item, position: d.position, grade: d.grade, madrasa: listedName(norm(d.madrasa), settings?.madrasas) })));
@@ -125,17 +240,31 @@ function draw() {
   $('sheet').hidden = $('stepper').hidden = tab === 'pos';
   $('poster-sheet').hidden = tab !== 'pos';
   if (tab === 'pos') return posters.render();
-  const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : [];
+  const printing = tab === 'prt';
+  if (printing) {
+    const now = picked();
+    for (const b of $('prt-sets').children) {
+      const set = saved.filter(SETS[b.dataset.set]);
+      b.disabled = !set.length;
+      b.lastElementChild.textContent = set.length;
+      b.setAttribute('aria-pressed', !!set.length && now.length === set.length && set.every((x) => selected.has(x.no)));
+    }
+    $('prt-picked').textContent = selected.size ? `${many(selected.size, 'certificate')} selected` : 'No certificates selected';
+  }
+  const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : printing ? picked() : [];
   previewed = list;
   shownAt = Math.min(Math.max(0, shownAt), Math.max(0, list.length - 1));
   const r = list[shownAt];
   const sample = !r;
-  paint($('sheet'), r || SAMPLE, design).catch((e) => toast(e.message, true));
+  // the move is not shown: it only makes up for the printer, so on paper the words land where they are here
+  paint($('sheet'), r || SAMPLE, layered(), printing && what === 'names' ? 'sheet' : 'full').catch((e) => toast(e.message, true));
   $('where').textContent = sample ? 'Sample' : `${r.name} · ${shownAt + 1} of ${list.length}${tab === 'add' ? ', not saved yet' : ''}`;
   $('prev').disabled = shownAt === 0;
   $('next').disabled = shownAt >= list.length - 1;
   markNow();
 }
+/** What can be chosen at once in Print. */
+const SETS = { all: () => true, places: (r) => r.position, grades: (r) => !r.position };
 const markNow = () => {
   for (const tr of $('rows').children) tr.classList.toggle('now', tab === 'reg' && tr.dataset.no === previewed[shownAt]?.no);
 };
@@ -149,7 +278,7 @@ function renderItems() {
     .filter((e) => e[1] === category)
     .map((e) => `<button type="button" data-i="${e[0]}" aria-pressed="${e[0] === item}"><small>${e[0]}</small>${esc(e[3])}</button>`)
     .join('');
-  $('winners-title').textContent = item ? `Winners of ${itemName(item)}, ${categoryName(item)}` : 'Winners';
+  $('winners-title').textContent = item ? `Students in ${itemName(item)}, ${categoryName(item)}` : 'Students';
 }
 $('cats').addEventListener('click', (e) => {
   const c = e.target.closest('[data-c]')?.dataset.c;
@@ -211,15 +340,30 @@ $('add-row').addEventListener('click', () => {
 });
 
 const sameAs = (r) => [fold(r.name), r.item, fold(r.madrasa)].join('|');
-/** Saves winners and selects them; false if the person decided not to. */
+/** Certificates ready to keep: each gets its number and an id here. */
+function numbered(people) {
+  const used = new Set(saved.map((r) => r.no));
+  const createdAt = new Date().toISOString();
+  return people.map((p, i) => {
+    const r = person(p, people.length > 1 ? `Student ${i + 1}: ` : '');
+    let no;
+    do no = newNumber();
+    while (used.has(no));
+    used.add(no);
+    return { no, ...r, createdAt, id: crypto.randomUUID() };
+  });
+}
+const inParts = (records) => Array.from({ length: Math.ceil(records.length / 200) }, (_, i) => ({ add: records.slice(i * 200, i * 200 + 200) }));
+/** Saves students and selects them; false if the person decided not to. */
 async function saveWinners(people) {
   const had = new Set(saved.map(sameAs));
   const again = people.filter((p) => had.has(sameAs(p)));
   if (again.length && !confirm(`${again[0].name}${again.length > 1 ? ` and ${again.length - 1} more` : ''} already ${again.length > 1 ? 'have certificates' : 'has a certificate'} for the same item. Make another one anyway?`)) return false;
-  const { records } = await api('certificates', 'POST', { people });
-  saved.push(...records);
+  const records = numbered(people);
+  await keepChange(...inParts(records));
   selected.clear();
-  for (const r of records) selected.add(r.no);
+  const ids = new Set(records.map((r) => r.id)); // a number may have changed on the way
+  for (const r of saved) if (ids.has(r.id)) selected.add(r.no);
   for (const id of ['q', 'f-cat', 'f-mad']) $(id).value = '';
   renderRegister();
   return true;
@@ -279,7 +423,7 @@ $('bulk-file').addEventListener('change', async () => {
   review();
 });
 $('bulk-sample').addEventListener('click', () =>
-  save(new Blob(['\uFEFFName,Item,Category,Position,Grade,Madrasa\r\nSample Name One,29,,First,A,Sample Madrasa\r\nSample Name Two,Hifz,Junior,Second,B,"Sample Madrasa, Place"\r\n'], { type: 'text/csv' }), 'Sargamela winners - sample.csv'),
+  save(new Blob(['\uFEFFName,Item,Category,Position,Grade,Madrasa\r\nSample Name One,29,,First,A,Sample Madrasa\r\nSample Name Two,Hifz,Junior,Second,B,"Sample Madrasa, Place"\r\n'], { type: 'text/csv' }), 'Sargamela students - sample.csv'),
 );
 $('bulk-save').addEventListener('click', async () => {
   const people = list.map(({ name, item, position, grade, madrasa }) => ({ name, item, position, grade, madrasa: listedName(madrasa, settings.madrasas) }));
@@ -332,7 +476,7 @@ function renderRegister() {
     .join('');
   $('total').textContent = saved.length || '';
   $('empty').hidden = !!rows.length;
-  $('empty').textContent = saved.length ? 'No certificate matches the search.' : 'No certificates yet. Start in “Add winners”.';
+  $('empty').textContent = saved.length ? 'No certificate matches the search.' : 'No certificates yet. Start in “Add students”.';
   $('all').checked = rows.length > 0 && rows.every((r) => selected.has(r.no));
   $('all').disabled = !rows.length;
   $('picked').textContent = selected.size ? `${selected.size} selected` : 'Tick certificates to print or share them';
@@ -372,9 +516,7 @@ $('rows').addEventListener('click', async (e) => {
 async function remove(r) {
   if (!confirm(`Delete the certificate of ${r.name} (${r.no})? Its link will stop working. This can't be undone.`)) return;
   try {
-    await api('certificates', 'DELETE', { no: r.no });
-    saved = saved.filter((x) => x !== r);
-    selected.delete(r.no);
+    await keepChange({ del: r.no });
     renderRegister();
     draw();
     toast(`Deleted the certificate of ${r.name}.`);
@@ -400,14 +542,14 @@ $('edit-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('e-save').disabled = true;
   try {
-    const { record } = await api('certificates', 'PUT', {
-      no: editing.no, item: editing.item, name: $('e-name').value, madrasa: listedName(norm($('e-madrasa').value), settings.madrasas), position: $('e-position').value, grade: $('e-grade').value,
-    });
-    saved[saved.indexOf(editing)] = record;
+    const record = {
+      no: editing.no, ...person({ item: editing.item, name: $('e-name').value, madrasa: listedName(norm($('e-madrasa').value), settings.madrasas), position: $('e-position').value, grade: $('e-grade').value }, 'Not saved: '),
+    };
+    await keepChange({ edit: record });
     $('edit').close();
     renderRegister();
     draw();
-    toast(`Saved the correction for ${record.name}.`);
+    if (saved.some((r) => r.no === record.no)) toast(`Saved the correction for ${record.name}.`);
   } catch (err) {
     status('e-status', err.message, 'err');
   } finally {
@@ -420,7 +562,7 @@ const link = (r) => certLink(r, design);
 async function copy(text, done) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(done);
+    toast(done + (waiting && !HERE ? ' New links open for others once everything is sent.' : ''));
   } catch {
     prompt('Copy this:', text);
   }
@@ -444,16 +586,64 @@ job('csv', async () => {
 });
 
 /* ── printing ── */
+/** The paper in the printer. This computer remembers it. */
+const SIZE = { a4: 'A4', own: '11 × 7.8 in (279 × 198 mm)' };
+let sheet = SIZE[store.get('paper')] ? store.get('paper') : 'a4';
+const RIGHT = [3, 6, 10]; // mm: the margins on the right of A4 to choose from
+let right = RIGHT.includes(store.get('right')) ? store.get('right') : RIGHT[0];
+const paper = () => (sheet === 'a4' ? a4(right) : PAPER.own);
+/** What is printed: the names on ready-printed sheets, or the full certificate. */
+let what = store.get('what') === 'full' ? 'full' : 'names';
+function showPrint() {
+  for (const b of $('prt-what').children) b.setAttribute('aria-pressed', b.dataset.w === what);
+  for (const el of document.querySelectorAll('[data-what]')) el.hidden = el.dataset.what !== what;
+  for (const b of $('prt-paper').children) b.setAttribute('aria-pressed', b.dataset.p === sheet);
+  for (const b of $('prt-right').children) b.setAttribute('aria-pressed', +b.dataset.mm === right);
+  for (const el of document.querySelectorAll('[data-paper]')) el.hidden = el.dataset.paper !== sheet;
+}
+$('prt-paper').addEventListener('click', (e) => {
+  if (!e.target.dataset.p) return;
+  store.set('paper', (sheet = e.target.dataset.p));
+  showPrint();
+});
+$('prt-right').addEventListener('click', (e) => {
+  if (!e.target.dataset.mm) return;
+  store.set('right', (right = +e.target.dataset.mm));
+  showPrint();
+});
+$('prt-what').addEventListener('click', (e) => {
+  if (!e.target.dataset.w) return;
+  store.set('what', (what = e.target.dataset.w));
+  showPrint();
+  draw();
+});
+showPrint();
+/* The printer settings are seldom needed: holding the Print tab for three seconds shows them, or hides them again. */
+let hold = 0;
+const letGo = () => clearTimeout(hold);
+function press() {
+  letGo();
+  hold = setTimeout(() => {
+    if (tab !== 'prt') show('prt');
+    const more = $('prt-more');
+    more.hidden = !more.hidden;
+    if (!more.hidden) more.scrollIntoView({ block: 'nearest' });
+  }, 3000);
+}
+$('tab-prt').addEventListener('pointerdown', (e) => !e.button && press());
+for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) $('tab-prt').addEventListener(t, letGo);
+$('tab-prt').addEventListener('keydown', (e) => !e.repeat && ['Enter', ' '].includes(e.key) && press());
+$('tab-prt').addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on a phone
 const shift = () => [+$('dx').value || 0, +$('dy').value || 0];
 const progress = (i, n) => n > 5 && toast(`Preparing certificate ${i} of ${n}…`);
 function need() {
   const rs = picked();
-  if (!rs.length) throw new Error('Tick the certificates in “Certificates” first.');
+  if (!rs.length) throw new Error('Choose which students to print first.');
   return rs;
 }
 /** Sends a PDF to the browser's print box. */
 let frame;
-function print(pdf) {
+function print(pdf, first = '') {
   const url = URL.createObjectURL(pdf);
   frame?.remove();
   frame = document.createElement('iframe');
@@ -471,32 +661,54 @@ function print(pdf) {
   frame.src = url;
   document.body.append(frame);
   setTimeout(() => URL.revokeObjectURL(url), 600000);
-  toast('In the print box choose A4, landscape, 100% (Actual size), no margins.');
+  toast(`${first}In the print box choose the paper size ${SIZE[sheet]}, landscape, 100% (Actual size), no margins.`);
 }
-job('print', async () => print(await toPdf(need(), design, 'full', { onProgress: progress })));
+$('print').addEventListener('click', () => show('prt'));
 job('download', async () => {
   const rs = need();
   save(await toPdf(rs, design, 'full', { onProgress: progress }), safeName(rs.length === 1 ? `Sargamela Certificate - ${rs[0].name}` : `Sargamela Certificates - ${rs.length}`) + '.pdf');
   toast(`Downloaded ${many(rs.length, 'certificate')}.`);
 });
-job('details', async () => print(await toPdf(need(), design, 'print', { shift: shift(), onProgress: progress })));
-job('blank', async () => save(await toPdf([null], design, 'blank'), 'Sargamela Certificate - empty design.pdf'));
-job('test', async () => print(await toPdf([picked()[0] || SAMPLE], design, 'test', { shift: shift() })));
+const TICKS = { lines: 'top-lines', number: 'top-number' };
+const top = { ...TOP, ...store.get('top') };
+for (const [what, id] of Object.entries(TICKS)) {
+  $(id).checked = top[what];
+  $(id).addEventListener('change', () => ((top[what] = $(id).checked), store.set('top', top), draw()));
+}
+/** The design with what was ticked for the top layer. */
+function layered() {
+  return { ...design, top };
+}
+job('do-print', async () => {
+  const names = what === 'names';
+  const pdf = await toPdf(need(), layered(), names ? 'print' : 'full', { paper: paper(), shift: shift(), onProgress: progress });
+  print(pdf, names ? 'Put the ready-printed sheets in the printer. ' : '');
+});
+$('prt-choose').addEventListener('click', () => show('reg'));
+$('prt-sets').addEventListener('click', (e) => {
+  const set = SETS[e.target.closest('[data-set]')?.dataset.set];
+  if (!set) return;
+  selected.clear();
+  for (const r of saved.filter(set)) selected.add(r.no);
+  shownAt = 0;
+  renderRegister();
+  draw();
+});
 
 /* ── settings ── */
 const FIELDS = [['s-name1', 'name1'], ['s-name2', 'name2'], ['s-complex', 'complex'], ['s-mad', 'madrasas'], ['s-date', 'date'], ['s-venue', 'venue'], ['s-footer', 'footer']];
 const PICS = [['sig1', 'Convener'], ['seal', 'Seal'], ['sig2', 'Chairman']];
-async function useSettings(s) {
+/** Shows the settings. What is typed but not saved yet stays, unless `all`. */
+async function useSettings(s, all) {
+  const text = (from, k) => (k === 'madrasas' ? from.madrasas.join('\n') : from[k]);
+  const typed = (id, k) => settings && !all && $(id).value !== text(settings, k);
+  const keepLang = settings && !all && langPicked() !== settings.lang;
+  for (const [id, k] of FIELDS) if (!typed(id, k)) $(id).value = text(s, k);
+  if (!keepLang) for (const r of document.getElementsByName('s-lang')) r.checked = r.value === s.lang;
   settings = s;
   design = await prepare(s);
   $('complex-name').textContent = s.complex;
-  $('local-note').hidden = !!s.site || !/^(localhost|127\.|\[::1\])/.test(location.hostname);
-  for (const [id, k] of FIELDS) $(id).value = k === 'madrasas' ? s.madrasas.join('\n') : s[k];
-  for (const r of document.getElementsByName('s-lang')) r.checked = r.value === s.lang;
-  const chosen = TEMPLATES[s.template] ? s.template : DEFAULT_TEMPLATE;
-  $('s-qr').checked = !!s.qr;
-  $('designs').innerHTML = Object.entries(TEMPLATES).map(([id, t]) => `<button type="button" data-t="${id}" aria-pressed="${id === chosen}"><canvas width="842" height="595"></canvas>${t.name}${id === chosen ? ', in use' : ''}</button>`).join('');
-  for (const b of $('designs').children) paint(b.firstElementChild, SAMPLE, { ...design, template: b.dataset.t }).catch(() => {});
+  $('local-note').hidden = !!s.site || !HERE;
   $('pics').innerHTML = PICS.map(
     ([k, label]) => `<div class="pic"><b>${label}</b><div class="show">${s[k] ? `<img src="${esc(s[k])}" alt="${label}">` : 'Not added'}</div>
       ${s[k] ? `<button class="btn" type="button" data-remove="${k}">Remove</button>` : `<label><input type="file" accept="image/*" data-pic="${k}" aria-label="Add ${label}"><span class="btn">Add</span></label>`}</div>`,
@@ -505,26 +717,6 @@ async function useSettings(s) {
   $('notice').hidden = !missing.length;
   $('notice-text').textContent = `Certificates are still missing ${missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' : ''}${missing.at(-1)}.`;
 }
-$('designs').addEventListener('click', async (e) => {
-  const template = e.target.closest('[data-t]')?.dataset.t;
-  if (!template || $('designs').querySelector('[aria-pressed="true"]')?.dataset.t === template) return;
-  try {
-    await keep({ template });
-    toast(`Every certificate now uses the ${TEMPLATES[template].name} design.`);
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
-$('s-qr').addEventListener('change', async () => {
-  const qr = $('s-qr').checked;
-  try {
-    await keep({ qr });
-    toast(qr ? 'Certificates now show the QR code and link.' : 'The QR code and link are hidden.');
-  } catch (err) {
-    $('s-qr').checked = !qr;
-    toast(err.message, true);
-  }
-});
 $('pics').addEventListener('change', async (e) => {
   const k = e.target.dataset.pic;
   const f = e.target.files?.[0];
@@ -548,15 +740,10 @@ $('pics').addEventListener('click', async (e) => {
     toast(err.message, true);
   }
 });
-/** Saves some settings without losing what is typed but not yet saved in the others. */
-async function keep(change) {
-  const typed = FIELDS.map(([id]) => $(id).value);
-  const lang = langPicked();
-  await useSettings(await api('settings', 'PUT', change));
-  if (!('complex' in change)) {
-    FIELDS.forEach(([id], i) => ($(id).value = typed[i]));
-    for (const r of document.getElementsByName('s-lang')) r.checked = r.value === lang;
-  }
+/** Saves some settings; `all` when it is everything that was typed. */
+async function keep(change, all) {
+  await keepChange({ set: settingsChange(change) });
+  if (all) await useSettings(settings, true);
   renderRegister();
   draw();
 }
@@ -564,12 +751,50 @@ const langPicked = () => [...document.getElementsByName('s-lang')].find((r) => r
 for (const id of ['s-save', 's-save2', 's-save3'])
   job(id, async () => {
     const all = Object.fromEntries(FIELDS.map(([f, k]) => [k, k === 'madrasas' ? $(f).value.split('\n') : $(f).value]));
-    await keep({ ...all, lang: langPicked() });
+    await keep({ ...all, lang: langPicked() }, true);
     toast('Settings saved.');
   });
+
+/* a backup, also the way to take everything from this computer to the online site */
+job('backup', async () => {
+  const { site, ...rest } = settings;
+  const day = new Date().toLocaleDateString('en-CA');
+  save(new Blob([JSON.stringify({ sargamela: 1, day, records: saved, settings: rest })], { type: 'application/json' }), `Sargamela backup ${day}.json`);
+  toast(`Downloaded ${many(saved.length, 'certificate')} and the settings.`);
+});
+$('restore').addEventListener('click', () => $('restore-file').click());
+$('restore-file').addEventListener('change', async () => {
+  const f = $('restore-file').files[0];
+  $('restore-file').value = '';
+  if (!f) return;
+  try {
+    const b = JSON.parse(await f.text());
+    if (b?.sargamela !== 1 || !Array.isArray(b.records)) throw new SyntaxError();
+    const have = new Set(saved.map((r) => r.no));
+    const fresh = b.records.filter((r) => !have.has(r.no)).map((r) => ({ no: String(r.no), ...person(r, `${r.name}: `), createdAt: r.createdAt, id: r.id || `backup ${r.no}` }));
+    const there = b.records.length - fresh.length;
+    if (fresh.length && !confirm(`Add ${many(fresh.length, 'certificate')} from the backup?${there ? ` ${there} more ${there === 1 ? 'is' : 'are'} already here and will not change.` : ''}`)) return;
+    const set = settingsChange(b.settings || {});
+    for (const k of Object.keys(set)) if (JSON.stringify(set[k]) === JSON.stringify(settings[k] ?? null)) delete set[k];
+    const pics = PICTURES.some((k) => k in set);
+    const also = Object.keys(set).length > 0 && confirm(`Also use the settings${pics ? ', signatures and seal' : ''} from the backup? They replace the ones here.`);
+    if (!fresh.length && !also) return toast('Everything in this backup is already here.');
+    // each picture goes by itself, so that no message is too large
+    const sets = !also ? [] : [Object.fromEntries(Object.entries(set).filter(([k]) => !PICTURES.includes(k))), ...PICTURES.filter((k) => k in set).map((k) => ({ [k]: set[k] }))].filter((x) => Object.keys(x).length);
+    await keepChange(...inParts(fresh), ...sets.map((x) => ({ set: x })));
+    if (also) await useSettings(settings, true);
+    renderRegister();
+    draw();
+    toast(`Added ${many(fresh.length, 'certificate')}${also ? ' and the settings' : ''}.`);
+  } catch (e) {
+    toast(e instanceof SyntaxError ? 'That is not a Sargamela backup file.' : e.message, true);
+  }
+});
 const moved = store.get('shift');
 if (moved) [$('dx').value, $('dy').value] = moved;
-for (const id of ['dx', 'dy']) $(id).addEventListener('input', () => store.set('shift', shift()));
+const keepShift = () => (store.set('shift', shift()), draw());
+for (const id of ['dx', 'dy']) $(id).addEventListener('input', keepShift);
+$('zero').addEventListener('click', () => (($('dx').value = $('dy').value = 0), keepShift()));
 
 const posters = postersTab({ $, esc, toast, copy, records: () => saved, info: () => settings, toSettings: () => (show('set'), $('s-date').scrollIntoView({ block: 'center' })) });
 

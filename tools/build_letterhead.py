@@ -43,7 +43,7 @@ def tile_letter(f, char, w, h):
 
 arabic = TTFont(ART + "Lalezar-Regular.ttf")
 M.ICON.update({k: tile_letter(arabic, c, 72, 74) for k, c in M.ARABIC.items()})
-M.ICON["letter"] = tile_letter(TTFont(FONTS + "dhikk-extrabold.woff2"), "അ", 68, 68)
+M.ICON["letter"] = tile_letter(TTFont(ROOT + "/ideas/art/dhikk-extrabold.woff2"), "അ", 68, 68)
 T.NAMES = [n for n in T.NAMES if n not in ("note", "star")]                              # no music note or stars
 T.SHAPES = [s for s in T.SHAPES[:5]]
 LATIN = {500: font(FONTS + "poppins-medium.woff2"), 600: font(FONTS + "poppins-semibold.woff2")}

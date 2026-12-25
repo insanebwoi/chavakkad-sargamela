@@ -1,5 +1,5 @@
 /**
- * PDF writer: A4 landscape pages built from placed pictures, no dependencies (from the GEN M Certificate Maker).
+ * PDF writer: certificate pages built from placed pictures, no dependencies (from the GEN M Certificate Maker).
  *
  * A picture is one of
  *   { kind: 'jpeg', data, pxW, pxH }               the background, shared by every page
@@ -10,8 +10,15 @@
  * { link, x, y, w, h } makes that part of the page open a web address when it is tapped.
  */
 
-/** A4 landscape in PDF points. */
-export const A4L = { w: 841.89, h: 595.28 };
+/** The size of the certificate, 11 × 7.8 inches, in PDF points. tools/build_tiles.py has the same size for the press. */
+export const PAGE = { w: 11 * 72, h: 7.8 * 72 };
+/**
+ * The paper in the printer. The certificate is near its right edge, the side that goes into the team's printer first, with only
+ * the margin chosen in Print there; from top to bottom it is in the middle. The rest of the unused paper is on the left.
+ */
+export const PAPER = { a4: { w: (297 / 25.4) * 72, h: (210 / 25.4) * 72 }, own: PAGE };
+/** A4 with a margin on the right, in mm. */
+export const a4 = (mm) => ({ ...PAPER.a4, margin: (mm / 25.4) * 72 });
 
         
 
@@ -21,7 +28,9 @@ export async function deflate(data) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function buildPdf(pages, title = 'Certificates') {
+export async function buildPdf(pages, title = 'Certificates', paper = PAGE) {
+  const left = paper.w - PAGE.w - (paper.margin || 0);
+  const foot = (paper.h - PAGE.h) / 2;
   const enc = new TextEncoder();
   const parts = [];
   let offset = 0;
@@ -87,7 +96,6 @@ export async function buildPdf(pages, title = 'Certificates') {
   const pageIds = [];
   const fmt = (v) => (Math.round(v * 1000) / 1000).toString();
   const esc = (s) => s.replace(/[\\()]/g, (c) => '\\' + c).replace(/[^\x20-\x7e]/g, '?');
-  const annot = (d) => `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${[d.x, A4L.h - d.y - d.h, d.x + d.w, A4L.h - d.y].map(fmt).join(' ')}] /A << /S /URI /URI (${esc(d.link)}) >> >>`;
   for (const draws of pages) {
     const pageId = alloc();
     const contentId = alloc();
@@ -95,9 +103,7 @@ export async function buildPdf(pages, title = 'Certificates') {
     const xo = [];
     const gs = [];
     let ops = '';
-    const links = draws.filter((d) => d.link);
     draws.forEach((d, i) => {
-      if (d.link) return;
       const id = imageId(d.image);
       xo.push(`/Im${i} ${id} 0 R`);
       let g = '';
@@ -105,16 +111,14 @@ export async function buildPdf(pages, title = 'Certificates') {
         gs.push(`/G${i} << /Type /ExtGState /CA ${fmt(d.opacity)} /ca ${fmt(d.opacity)} >>`);
         g = `/G${i} gs `;
       }
-      const yb = A4L.h - d.y - d.h;
-      ops += `q ${g}${fmt(d.w)} 0 0 ${fmt(d.h)} ${fmt(d.x)} ${fmt(yb)} cm /Im${i} Do Q\n`;
+      const yb = foot + PAGE.h - d.y - d.h;
+      ops += `q ${g}${fmt(d.w)} 0 0 ${fmt(d.h)} ${fmt(left + d.x)} ${fmt(yb)} cm /Im${i} Do Q\n`;
     });
     stream(contentId, '', ops);
     obj(pageId, () =>
       push(
-        `<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${A4L.w} ${A4L.h}] /Contents ${contentId} 0 R ` +
-          `/Resources << /XObject << ${xo.join(' ')} >>${gs.length ? ` /ExtGState << ${gs.join(' ')} >>` : ''} >>` +
-          (links.length ? ` /Annots [${links.map(annot).join(' ')}]` : '') +
-          ' >>',
+        `<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${fmt(paper.w)} ${fmt(paper.h)}] /Contents ${contentId} 0 R ` +
+          `/Resources << /XObject << ${xo.join(' ')} >>${gs.length ? ` /ExtGState << ${gs.join(' ')} >>` : ''} >> >>`,
       ),
     );
   }

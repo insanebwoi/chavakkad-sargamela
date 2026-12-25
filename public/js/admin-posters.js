@@ -2,10 +2,8 @@
 import { SARGAMELA } from './events.js';
 import { itemName, categoryName, save, safeName } from './cert-render.js';
 import { madrasaName } from './madrasas.js';
-import { paintResults, toJpeg, avatarFor, isGroup, drawFrame, FRAME, MOST, caption, mark } from './poster-render.js';
-import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster } from './photo.js';
-
-const TONE = { 1: 'gold', 2: 'green', 3: 'blue' };
+import { paintResults, toJpeg, avatarFor, isGroup, drawFrame, toneOfPlace, withMadrasa, FRAME, MOST, caption, mark } from './poster-render.js';
+import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster, fitShot, turnShot, showCut } from './photo.js';
 
 export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
   let item = '';
@@ -20,7 +18,7 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
     for (const r of records()) {
       if (r.item !== item || !r.position) continue;
       const key = isGroup(item) ? `${item}|${r.position}|${r.madrasa}` : r.no;
-      const e = out.get(key) || { key, position: r.position, madrasa: madrasaName(r.madrasa, 'ml', info().madrasas), names: [] };
+      const e = out.get(key) || { key, position: r.position, madrasa: withMadrasa(madrasaName(r.madrasa, 'ml', info().madrasas)), names: [] };
       e.names.push(r.name);
       out.set(key, e);
     }
@@ -40,7 +38,7 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
           const list = SARGAMELA.events.filter((e) => e[1] === c.id && have.has(e[0]));
           return list.length ? `<h3>${c.en}</h3><div class="pick">${list.map((e) => `<button type="button" data-i="${e[0]}" aria-pressed="${e[0] === item}"><small>${e[0]}</small>${esc(e[3])}</button>`).join('')}</div>` : '';
         }).join('')
-      : '<p class="empty">Items appear here once their winners are saved in “Add winners”.</p>';
+      : '<p class="empty">Items appear here once their students are saved in “Add students”.</p>';
     $('p-box').hidden = !item;
     $('poster-sheet').hidden = !item;
     if (!item) return;
@@ -49,13 +47,13 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
     const on = chosen();
     $('p-entries').innerHTML = all.map((e, i) => `<div class="entry" data-n="${i}">
       <input type="checkbox"${on.some((x) => x.key === e.key) ? ' checked' : ''} aria-label="Show ${esc(e.big)} on the poster">
-      <canvas width="116" height="134"></canvas>
+      <canvas width="112" height="140" data-do="${e.shot ? 'crop' : 'photo'}"></canvas>
       <div><b>${esc(e.big)}</b><small>${{ 1: 'First', 2: 'Second', 3: 'Third' }[e.position]}${e.small ? ' · ' + esc(e.small) : ''}</small>
-        <div class="acts"><button type="button" data-do="photo">${e.shot ? 'Change photo' : 'Add photo'}</button>${e.shot ? '<button type="button" data-do="crop">Adjust</button><button type="button" class="del" data-do="drop">Remove</button>' : ''}</div></div></div>`).join('');
+        <div class="acts"><button type="button" data-do="photo">${e.shot ? 'Change photo' : 'Add photo'}</button>${e.shot ? '<button type="button" data-do="crop">Crop</button><button type="button" class="del" data-do="drop">Remove</button>' : ''}</div></div></div>`).join('');
     all.forEach((e, i) => {
       const c = $('p-entries').children[i].querySelector('canvas').getContext('2d');
-      c.scale(116 / FRAME.w, 134 / FRAME.h);
-      drawFrame(c, e.shot, avatarFor(item), TONE[e.position]);
+      c.scale(112 / FRAME.w, 140 / FRAME.h);
+      drawFrame(c, e.shot, avatarFor(item), toneOfPlace(e.position));
     });
     $('p-note').textContent = all.length > MOST ? `A poster holds up to ${MOST}. Untick some to choose who is shown.` : '';
     for (const id of ['p-share', 'p-download', 'p-copy']) $(id).disabled = !on.length;
@@ -97,15 +95,19 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
     const act = e.target.dataset.do;
     if (!act) return;
     target = entryOf(e.target);
-    if (act === 'photo') {
-      loadEngine().catch(() => {});
-      $('p-file').click();
-    } else if (act === 'crop') crop();
+    if (act === 'photo') choose();
+    else if (act === 'crop') crop();
     else shots.delete(target.key), render();
   });
-  const drawCrop = photoWindow($('crop'), $('crop-zoom'), () => ({ shot: target && shots.get(target.key), avatar: 'common', tone: TONE[target?.position] || 'gold' }));
+  const drawCrop = photoWindow($('crop'), $('crop-zoom'), () => ({ shot: target && shots.get(target.key), avatar: 'common', tone: toneOfPlace(target?.position || 1) }));
+  function choose() {
+    loadEngine().catch(() => {}); // so it is ready by the time a photo is chosen
+    $('p-file').value = ''; // the same photo can be chosen again
+    $('p-file').click();
+  }
   function crop() {
     const shot = shots.get(target.key);
+    $('crop-turn').disabled = shot.cut === undefined; // still looking for the person
     $('crop-cut').disabled = !shot.cut;
     $('crop-cut').checked = !!shot.cut && shot.useCut;
     $('crop-cut-text').textContent = { undefined: 'Removing the background…', ok: 'Remove the background', noPerson: 'No person was found, so the background stays', failed: 'The background could not be removed' }[shot.how];
@@ -114,23 +116,39 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
   }
   $('p-file').addEventListener('change', async () => {
     const file = $('p-file').files[0];
-    $('p-file').value = '';
     if (!file || !target) return;
     const { key } = target;
+    toast('Opening the photo…');
     try {
       const shot = await openPhoto(file);
       shots.set(key, shot);
-      crop();
-      shot.how = await removeBackground(shot);
-      if (shots.get(key) !== shot) return;
-      if ($('crop-box').open && target.key === key) crop();
-      else render();
+      toast('');
+      await cut(key, shot);
     } catch (e) {
-      toast(e.message, true);
+      if ($('crop-box').open) $('crop-cut-text').textContent = e.message; // the message would be behind the window
+      else toast(e.message, true);
     }
   });
+  /** Opens the crop window at once and finds the person meanwhile. */
+  async function cut(key, shot) {
+    shot.how = undefined;
+    crop();
+    shot.how = await removeBackground(shot);
+    if (shots.get(key) !== shot) return;
+    if ($('crop-box').open && target.key === key) crop();
+    else render();
+  }
+  $('crop-less').addEventListener('click', () => drawCrop.zoomBy(1 / 1.1));
+  $('crop-more').addEventListener('click', () => drawCrop.zoomBy(1.1));
+  $('crop-fit').addEventListener('click', () => (fitShot(shots.get(target.key)), drawCrop()));
+  $('crop-turn').addEventListener('click', () => {
+    const shot = shots.get(target.key);
+    turnShot(shot);
+    cut(target.key, shot);
+  });
+  $('crop-change').addEventListener('click', choose);
   $('crop-cut').addEventListener('change', () => {
-    shots.get(target.key).useCut = $('crop-cut').checked;
+    showCut(shots.get(target.key), $('crop-cut').checked);
     drawCrop();
   });
   $('crop-done').addEventListener('click', () => $('crop-box').close());

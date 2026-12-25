@@ -1,14 +1,16 @@
-// The public page: a certificate number (typed, or in a link like /?no=CKD/29/583027) → the certificate,
+// The public page: a certificate number (typed, or in a link like /?no=KNM/SM/2026/5830) → the certificate,
 // ready to download as a PDF or an image. Only someone who has the number can open a certificate.
 import { paint, prepare, toPdf, toPng, save, safeName, positionText, itemName, categoryName } from './cert-render.js';
 import { madrasaName } from './madrasas.js';
+import { find as kept } from './offline.js';
+import { readNumber } from './rules.js';
 
 const T = {
   ml: {
     heading: 'നിങ്ങളുടെ ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് ചെയ്യാം', label: 'സർട്ടിഫിക്കറ്റ് നമ്പർ', find: 'കാണുക',
     hint: 'നമ്പർ സർട്ടിഫിക്കറ്റിന്റെ താഴെ കാണാം.',
     pdf: 'ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് (PDF)', png: 'ചിത്രം ഡൗൺലോഡ്', share: 'ഷെയർ ചെയ്യുക', poster: 'അഭിനന്ദന പോസ്റ്റർ ഉണ്ടാക്കുക', navCert: 'സർട്ടിഫിക്കറ്റ്', navPoster: 'പോസ്റ്റർ', other: 'English',
-    format: 'നമ്പർ മുഴുവനായി ടൈപ്പ് ചെയ്യുക. ഉദാഹരണം: CKD/29/583027', checking: 'പരിശോധിക്കുന്നു…',
+    format: 'നമ്പർ മുഴുവനായി ടൈപ്പ് ചെയ്യുക. ഉദാഹരണം: KNM/SM/2026/5830', checking: 'പരിശോധിക്കുന്നു…',
     none: (no) => `${no} എന്ന നമ്പറിൽ സർട്ടിഫിക്കറ്റ് ഇല്ല. നമ്പർ ഒന്നുകൂടി നോക്കുക.`,
     busy: 'കുറേ തവണ തെറ്റായ നമ്പർ നൽകി. പത്ത് മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
     down: 'ഇപ്പോൾ പരിശോധിക്കാൻ കഴിഞ്ഞില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കുക.',
@@ -18,7 +20,7 @@ const T = {
     heading: 'Download your e-certificate', label: 'Certificate number', find: 'Show',
     hint: 'The number is at the bottom of the certificate.',
     pdf: 'Download e-certificate (PDF)', png: 'Download image', share: 'Share', poster: 'Make a poster', navCert: 'Certificate', navPoster: 'Poster', other: 'മലയാളം',
-    format: 'Type the full number, for example CKD/29/583027.', checking: 'Checking…',
+    format: 'Type the full number, for example KNM/SM/2026/5830.', checking: 'Checking…',
     none: (no) => `There is no certificate with the number ${no}. Check it and try again.`,
     busy: 'Too many wrong numbers. Wait ten minutes and try again.',
     down: 'The number could not be checked. Check your internet connection and try again.',
@@ -56,26 +58,20 @@ function setLang(l) {
 }
 $('lang').addEventListener('click', () => setLang(lang === 'ml' ? 'en' : 'ml'));
 
-/** "ckd 29 583027", "29-583027", "CKD/29/583027" → "CKD/29/583027" */
-function tidy(raw) {
-  const p = raw.toUpperCase().match(/[A-Z]+|\d+/g) || [];
-  if (/^\d/.test(p[0] || '')) p.unshift('CKD');
-  if (p.length === 2 && /^\d{8}$/.test(p[1])) p.splice(1, 1, p[1].slice(0, 2), p[1].slice(2));
-  return p.join('/');
-}
 async function find(raw) {
-  const no = tidy(raw);
+  const no = readNumber(raw);
   $('result').hidden = true;
-  if (!/^CKD\/\d{2}\/\d{6}$/.test(no)) return say('format', true);
+  if (!no) return say('format', true);
   $('no').value = no;
   $('go').disabled = true;
   say('checking');
   try {
-    const res = await fetch('/api/certificates?verify=' + encodeURIComponent(no));
-    if (res.status === 404) return say('none', true, no);
-    if (res.status === 429) return say('busy', true);
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
+    const res = await fetch('/api/certificates?verify=' + encodeURIComponent(no)).catch(() => null);
+    // without internet, or before it was sent, the team's own device has the certificate
+    const data = res?.ok ? await res.json() : await kept(no, res?.status === 404);
+    if (!data && res?.status === 404) return say('none', true, no);
+    if (!data && res?.status === 429) return say('busy', true);
+    if (!data) throw new Error('No connection');
     cert = data.cert;
     design = await prepare(data.design);
     describe();

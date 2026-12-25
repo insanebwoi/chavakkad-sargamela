@@ -1,44 +1,48 @@
-// Draws the congratulation posters: one winner, or the results of one item. Taken from the Palakkad
-// poster maker, with the same six backgrounds and positions. The poster is always in Malayalam.
-// Positions are pixels on the 1620 × 2025 background.
+// Draws the congratulation posters. One system for both kinds: a sheet of three columns, a photo as it was taken, one plain
+// colour for the place, and the place itself as the one huge thing. Every text starts on a column line.
+// One winner alone, or the first, second and third of one item. The poster is always in Malayalam.
+// Positions are pixels on a 1620 × 2025 sheet (4:5, for WhatsApp and Instagram).
 import { SARGAMELA } from './events.js';
+import { positionText } from './cert-render.js';
 import { madrasaName } from './madrasas.js';
 
 export const W = 1620;
 export const H = 2025;
-export const FRAME = { x: 334, y: 778, w: 572, h: 663, r: 42 }; // the photo
-const TEXT = {
-  event: { cx: 1216, base: 1378, size: 68, weight: 600, maxWidth: 560, maxLines: 2, twoScale: 0.86, lift: 8 },
-  category: { size: 42, weight: 500, maxWidth: 520, gap: 54 },
-  name: { cx: 620, base: 1551, size: 84, weight: 600, maxWidth: 660, maxLines: 1 },
-  madrasa: { cx: 620, base: 1624, size: 55, weight: 500, maxWidth: 550, maxLines: 2, twoScale: 0.86 },
-};
-const SHEET = {
-  left: 330, right: 1480,
-  label: { text: 'മത്സരഫലം', base: 742, size: 38 },
-  title: { base: 828, size: 84, weight: 700, maxWidth: 770, maxLines: 2, twoScale: 0.82 }, // stays left of the pen's thread
-  category: { size: 46, gap: 60 },
-  cols: { bottom: 1516, gap: 30, photo: 244, badge: 94, name: 48, madrasa: 31, height: 574 },
-};
+export const FRAME = { w: 540, h: 675 }; // the shape of every photo; drawn bigger or smaller on the posters
 export const MOST = 5; // winners that fit side by side on a results poster
-const RESULT = { 'rank-1': 'gold', 'rank-2': 'green', 'rank-3': 'blue', 'grade-a': 'gold', 'grade-b': 'green', 'grade-c': 'blue' };
-const ACCENT = { gold: '#c9932f', green: '#32620e', blue: '#3285fd' };
-const DEEP = { gold: '#946510', green: '#2a570b', blue: '#14479c' }; // for names and items
-const BACKDROP = { gold: ['#fdf7e8', '#ead6a4'], green: ['#f1f7ea', '#c6dbb1'], blue: ['#f0f6ff', '#b9d2f9'] };
-const AVATARS = {
-  common: [
-    ['#e4e4e4', 'M0 0H572V663H0Z'],
-    ['#8f8f8f', 'M286 138a104 104 0 1 0 0 208a104 104 0 1 0 0-208Z'],
-    ['#8f8f8f', 'M56 663C56 524 152 432 286 432S516 524 516 663Z'],
+const INK = '#231f20';
+const BLUE = '#1d4792';
+// the colour of a place, and its light shade behind a cut-out student or a drawn figure
+const TONE = {
+  first: { block: '#ea4c46', soft: '#f9d3cd' },
+  second: { block: '#1e9e5a', soft: '#c9e8d3' },
+  third: { block: '#68348c', soft: '#dccde8' },
+};
+const RESULT = { 'rank-1': 'first', 'rank-2': 'second', 'rank-3': 'third', 'grade-a': 'first', 'grade-b': 'second', 'grade-c': 'third' };
+export const toneOfPlace = (position) => RESULT['rank-' + position];
+
+/* ── pictures for a winner without a photo: simple figures without a face, in the colour of the place ── */
+// 'block' and 'soft' are the two shades of the place, 'mid' is between them
+const SKIN = 'mid';
+const SHADE = 'block';
+const SHOULDERS = 'M30 663C34 560 92 512 196 486H376C480 512 538 560 542 663Z';
+const FIGURES = {
+  common: [['block', 'M286 120a118 118 0 1 0 0 236a118 118 0 1 0 0-236Z'], ['block', 'M44 663C44 508 146 408 286 408S528 508 528 663Z']],
+  boy: [
+    ['#fff', SHOULDERS],
+    [SHADE, 'M226 390H346V486C346 520 316 548 286 548S226 520 226 486Z'],
+    ['block', 'M196 486L226 468L286 562L346 468L376 486L330 610L286 562L242 610Z'],
+    ['block', 'M164 236C164 150 214 112 286 112S408 150 408 236V300H164Z'],
+    [SKIN, 'M176 252C158 250 150 272 158 296C162 312 172 322 184 320ZM396 252C414 250 422 272 414 296C410 312 400 322 388 320Z'],
+    [SKIN, 'M180 226H392V310C392 384 342 432 286 432S180 384 180 310Z'],
+    ['#fff', 'M166 220C162 132 206 84 286 84S410 132 406 220C330 196 242 196 166 220Z'],
+    ['block', 'M165 214C242 190 330 190 407 214L406 236C330 212 242 212 166 236Z'],
   ],
   girl: [
-    ['#e4e4e4', 'M0 0H572V663H0Z'],
-    ['#959595', 'M18 663C24 584 78 532 168 504L286 476L404 504C494 532 548 584 554 663Z'],
-    ['#7c7c7c', 'M286 96C222 96 184 150 180 232C177 300 172 350 150 400C140 424 120 446 112 470L460 470C452 446 432 424 422 400C400 350 395 300 392 232C388 150 350 96 286 96Z'],
-    ['#6c6c6c', 'M168 392C140 420 112 452 108 490C104 528 160 562 286 566C412 562 468 528 464 490C460 452 432 420 404 392C372 436 200 436 168 392Z'],
-    ['#7c7c7c', 'M120 510C168 574 404 574 452 510C466 556 424 606 286 612C148 606 106 556 120 510Z'],
-    ['#5f5f5f', 'M146 478C210 532 362 532 426 478C362 548 210 548 146 478Z'],
-    ['#e4e4e4', 'M286 152C262 172 222 200 222 262C222 322 250 368 286 368C322 368 350 322 350 262C350 200 310 172 286 152Z'],
+    ['block', SHOULDERS],
+    ['#fff', 'M286 84C190 84 146 152 146 246C146 330 132 396 104 470C92 520 150 600 286 622C422 600 480 520 468 470C440 396 426 330 426 246C426 152 382 84 286 84Z'],
+    [SKIN, 'M286 154C226 154 194 196 194 262C194 342 238 402 286 402S378 342 378 262C378 196 346 154 286 154Z'],
+    ['soft', 'M180 408C214 448 250 466 286 466S358 448 392 408C372 474 336 502 286 502S200 474 180 408Z'],
   ],
 };
 
@@ -49,7 +53,8 @@ export const avatarFor = (item) => (SARGAMELA.girlsOnly.includes(item) ? 'girl' 
 export const isGroup = (item) => SARGAMELA.groups.includes(item);
 
 const FONT = '"Anek SC", "Noto Sans Malayalam", sans-serif';
-const font = (weight, size) => `${weight} ${size}px ${FONT}`;
+const HEAVY = 'Dhikk, ' + FONT; // names, items and places; everything else is thin Anek
+const font = (weight, size, face = FONT) => `${weight} ${size}px ${face}`;
 const loaded = {};
 const image = (name) =>
   (loaded[name] ||= new Promise((ok, no) => {
@@ -59,16 +64,17 @@ const image = (name) =>
       delete loaded[name]; // so a later try can succeed
       no(new Error('The poster design could not be loaded. Check the internet and try again.'));
     };
-    i.src = `/assets/poster/${name}`;
+    i.src = `/assets/img/${name}`;
   }));
 const fontsReady = () =>
-  Promise.all([500, 600, 700].flatMap((w) => [document.fonts.load(font(w, 50), 'KNM 2026'), document.fonts.load(font(w, 50), 'ചാവക്കാട്')]).concat(document.fonts.load('400 26px "Poppins"', 'Kerala')));
-export const warmUp = (result) => image(result + '.jpg').catch(() => {});
+  Promise.all([font(300, 50), font(900, 50, 'Dhikk')].flatMap((f) => [document.fonts.load(f, 'KNM 2026'), document.fonts.load(f, 'ചാവക്കാട്')]));
+const art = () => Promise.all([image('logos.webp'), image('title.webp'), fontsReady()]);
+export const warmUp = () => art().catch(() => {});
 
 /* ── fitting text ── */
 const tidy = (s) => String(s).trim().replace(/\s+/g, ' ');
 function fit(c, text, o) {
-  const measure = (s) => ((c.font = font(o.weight, o.size)), c.measureText(s).width);
+  const measure = (s) => ((c.font = font(o.weight, o.size, o.face)), c.measureText(s).width);
   const full = measure(text);
   if (full <= o.maxWidth) return { size: o.size, lines: [text] };
   const one = (o.size * o.maxWidth) / full;
@@ -85,188 +91,196 @@ function fit(c, text, o) {
   }
   return { size: one, lines: [text] };
 }
-/** A centred block; returns the baseline of its last line. */
-function block(c, value, o, extra = 0, colour = '#111') {
-  const L = fit(c, tidy(value), o);
-  c.font = font(o.weight, L.size);
-  c.textAlign = 'center';
+/** One line whose ink, not its side space, starts exactly at x. */
+function line(c, text, x, y, colour) {
   c.fillStyle = colour;
-  let y = L.lines.length === 1 ? o.base - (o.size - L.size) * 0.3 - extra * 0.45 : o.base - (o.size - L.size) * 0.72 - (o.lift || 0) - extra;
-  for (const line of L.lines) {
-    c.fillText(line, o.cx, y);
-    y += L.size * 1.2;
-  }
-  return y - L.size * 1.2;
+  c.fillText(text, x + c.measureText(text).actualBoundingBoxLeft, y);
+}
+/** Text in one or two lines, the last (or, with o.down, the first) baseline at y. Returns the last baseline. */
+function write(c, text, x, y, o, colour) {
+  const L = fit(c, tidy(text), o);
+  const step = L.size * (o.step || 1.1);
+  if (!o.down) y -= step * (L.lines.length - 1);
+  c.font = font(o.weight, L.size, o.face);
+  L.lines.forEach((words, i) => line(c, words, x, y + step * i, colour));
+  return y + step * (L.lines.length - 1);
 }
 
 /* ── the photo, in the frame's own units ── */
+const cover = (shot) => Math.max(FRAME.w / shot.photo.width, FRAME.h / shot.photo.height);
+const cutOf = (shot) => (shot.useCut && shot.cut) || null;
+/** Keeps the photo where it can be: a whole photo always fills the frame; a cut-out may be smaller and moved about, but reaches the bottom. */
 export function clampShot(shot) {
-  shot.zoom = Math.min(3, Math.max(1, shot.zoom));
-  const s = Math.max(FRAME.w / shot.photo.width, FRAME.h / shot.photo.height) * shot.zoom;
-  const mx = Math.max(0, (shot.photo.width * s - FRAME.w) / 2);
-  const my = Math.max(0, (shot.photo.height * s - FRAME.h) / 2);
+  const free = !!cutOf(shot);
+  shot.zoom = Math.min(4, Math.max(free ? 0.6 : 1, shot.zoom));
+  const s = cover(shot) * shot.zoom;
+  const mx = Math.abs(shot.photo.width * s - FRAME.w) / 2 + (free ? FRAME.w * 0.3 : 0);
+  const my = (shot.photo.height * s - FRAME.h) / 2;
   shot.ox = Math.min(mx, Math.max(-mx, shot.ox));
-  shot.oy = Math.min(my, Math.max(-my, shot.oy));
+  shot.oy = Math.max(-my, Math.min(free ? Math.max(my, 0) + FRAME.h * 0.4 : my, shot.oy));
 }
-/** shot: { photo, cut, useCut, zoom, ox, oy }, or null for the profile picture. */
-export function drawFrame(c, shot, avatar, tone) {
-  if (!shot) {
-    for (const [colour, outline] of AVATARS[avatar]) {
-      c.fillStyle = colour;
-      c.fill(new Path2D(outline));
-    }
-    return;
-  }
-  const s = Math.max(FRAME.w / shot.photo.width, FRAME.h / shot.photo.height) * shot.zoom;
-  const w = shot.photo.width * s;
-  const h = shot.photo.height * s;
-  const cut = shot.useCut && shot.cut;
-  if (cut) {
-    const glow = c.createRadialGradient(FRAME.w / 2, FRAME.h * 0.36, 30, FRAME.w / 2, FRAME.h * 0.5, FRAME.h * 0.78);
-    BACKDROP[tone].forEach((colour, i) => glow.addColorStop(i, colour));
-    c.fillStyle = glow;
-    c.fillRect(0, 0, FRAME.w, FRAME.h);
-  }
-  c.drawImage(cut || shot.photo, (FRAME.w - w) / 2 + shot.ox, (FRAME.h - h) / 2 + shot.oy, w, h);
-}
-function framed(c, x, y, w, ...what) {
-  const k = w / FRAME.w;
+/** The one shape taken from the tiles: a photo's top right corner is a quarter circle. */
+const CURVE = FRAME.w / 2;
+/** shot: { photo, cut, useCut, zoom, ox, oy }, or null for the drawn figure. */
+function portrait(c, shot, avatar, tone) {
+  const { block, soft } = TONE[tone];
   c.save();
   c.beginPath();
-  c.roundRect(x, y, w, FRAME.h * k, FRAME.r * k);
+  c.roundRect(0, 0, FRAME.w, FRAME.h, [0, CURVE, 0, 0]);
   c.clip();
-  c.translate(x, y);
-  c.scale(k, k);
-  drawFrame(c, ...what);
-  c.restore();
-}
-
-/* ── what every poster carries: complex, date, venue, footer ── */
-const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-function common(c, info, accent) {
-  c.textBaseline = 'alphabetic';
-  c.textAlign = 'left';
-  c.font = font(500, 56.46);
-  c.font = font(500, 56.46 * Math.min(1.06, 752 / c.measureText(info.complex).width));
-  c.fillStyle = '#545454';
-  c.fillText(info.complex, 413, 338);
-
-  // The background has ruled lines on both sides of the date. With nothing to put there, they are covered.
-  const venue = (info.venue || '').split('\n').filter(Boolean);
-  c.fillStyle = '#fff';
-  if (!info.date) c.fillRect(408, 486, 204, 120);
-  if (!info.date || !venue.length) c.fillRect(996, 512, 164, 90);
-  if (info.date) {
-    const [y, m, d] = info.date.split('-').map(Number);
-    c.textAlign = 'right';
-    c.fillStyle = '#545454';
-    [String(y), MONTHS[m - 1], DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]].forEach((line, i) => {
-      const max = [92, 150, 150][i]; // each line stops at its own ruled line
-      c.font = font(500, 41.5);
-      c.font = font(500, Math.min(41.5, (41.5 * max) / c.measureText(line).width));
-      c.fillText(line, 693, [530, 564, 598][i]);
-    });
-    c.textAlign = 'center';
-    c.fillStyle = accent;
-    c.font = font(700, 154);
-    c.fillText(String(d).padStart(2, '0'), 782, 596);
-    if (venue.length) {
-      const lines = venue.map((t) => t.toUpperCase());
-      c.textAlign = 'left';
-      c.font = font(700, 58.2);
-      const size = Math.min(58.2, ...lines.map((t, i) => (58.2 * (lines.length === 1 ? 127 : [127, 173][i])) / c.measureText(t).width));
-      c.font = font(700, size);
-      lines.forEach((t, i) => c.fillText(t, 867, lines.length === 1 ? 572 : [545, 592][i]));
+  c.fillStyle = soft;
+  c.fillRect(0, 0, FRAME.w, FRAME.h);
+  if (shot) {
+    const s = cover(shot) * shot.zoom;
+    const w = shot.photo.width * s;
+    const h = shot.photo.height * s;
+    c.drawImage(cutOf(shot) || shot.photo, (FRAME.w - w) / 2 + shot.ox, (FRAME.h - h) / 2 + shot.oy, w, h);
+  } else {
+    c.translate((FRAME.w - 572 * 0.92) / 2, FRAME.h - 663 * 0.92);
+    c.scale(0.92, 0.92);
+    for (const [colour, outline] of FIGURES[avatar]) {
+      const path = new Path2D(outline);
+      c.fillStyle = { block, soft, mid: soft }[colour] || colour;
+      c.fill(path);
+      if (colour === 'mid') (c.globalAlpha = 0.45), (c.fillStyle = block), c.fill(path), (c.globalAlpha = 1);
     }
   }
-  c.textAlign = 'left';
-  c.fillStyle = '#737373';
-  c.font = '400 25px "Poppins", sans-serif';
-  c.fillText('Kerala Nadvathul Mujahideen (KNM)', 162, 1886);
-  c.font = '400 20px "Poppins", sans-serif';
-  c.fillText(info.footer || '', 162, 1912);
+  c.restore();
 }
-function start(canvas, bg) {
+/** The photo window and the small pictures in Admin: the photo on the colour of the place. */
+export function drawFrame(c, shot, avatar, tone) {
+  c.fillStyle = TONE[tone].block;
+  c.fillRect(0, 0, FRAME.w, FRAME.h);
+  portrait(c, shot, avatar, tone);
+}
+/** The photo `w` wide with its top left corner at x, y. */
+function place(c, x, y, w, ...what) {
+  c.save();
+  c.translate(x, y);
+  c.scale(w / FRAME.w, w / FRAME.w);
+  portrait(c, ...what);
+  c.restore();
+}
+/** Thiruvatra → Thiruvatra Madrasa, unless the name already says so. */
+export const withMadrasa = (name) => (/മദ്റസ|മദ്രസ|madras/i.test(name) ? name : name + ' മദ്റസ');
+/** 1st, 2nd, 3rd, or a grade, as large as the room allows: standing on y, its ink from x, the small letters level with its top. */
+function numeral(c, mark, x, y, wide, high) {
+  const nth = { 1: 'st', 2: 'nd', 3: 'rd' }[mark];
+  const small = nth ? { text: nth, face: HEAVY, weight: 900, k: 0.42 } : { text: 'ഗ്രേഡ്', face: FONT, weight: 300, k: 0.2 };
+  const of = (text, weight, size, face) => ((c.font = font(weight, size, face)), c.measureText(text));
+  const ink = (m) => m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  const a = of(mark, 900, 100, HEAVY);
+  const b = of(small.text, small.weight, 100 * small.k, small.face);
+  const size = Math.min((100 * wide) / (ink(a) + 6 + ink(b)), (100 * high) / a.actualBoundingBoxAscent);
+  const big = of(mark, 900, size, HEAVY);
+  line(c, mark, x, y, '#fff');
+  const up = of(small.text, small.weight, size * small.k, small.face);
+  line(c, small.text, x + ink(big) + size * 0.06, y - big.actualBoundingBoxAscent + up.actualBoundingBoxAscent, '#fff');
+}
+
+/* ── the sheet ── */
+const COL = W / 3;
+const LEFT = 84; // from a column's edge to its text line
+const X = [LEFT, COL + LEFT, COL * 2 + LEFT]; // the three lines every text starts from
+const WIDE = W - LEFT * 2;
+const ONE = COL - LEFT * 2; // the width of the last column's text
+const thin = (size, more) => ({ size, weight: 300, maxWidth: WIDE, maxLines: 1, ...more });
+const heavy = (size, more) => ({ size, weight: 900, face: HEAVY, maxWidth: WIDE, maxLines: 1, ...more });
+const MONTHS = ['ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മെയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'];
+/** A white sheet with what every poster carries at its foot, one thing in each column: title; complex, date and place; logos. */
+async function start(canvas, info) {
+  const [logos, title] = await art();
   canvas.width = W;
   canvas.height = H;
   const c = canvas.getContext('2d');
   c.imageSmoothingQuality = 'high';
-  c.drawImage(bg, 0, 0, W, H);
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, W, H);
+  c.fillStyle = INK;
+  c.fillRect(LEFT, 1858, WIDE, 2);
+  const middle = 1937;
+  const th = (400 * title.height) / title.width;
+  c.drawImage(title, X[0] - 5, middle - th / 2, 400, th);
+  const lh = (ONE * logos.height) / logos.width;
+  c.drawImage(logos, X[2], middle - lh / 2, ONE, lh);
+  const [y, m, d] = (info.date || '').split('-').map(Number);
+  const lines = [info.complex, y && `${y} ${MONTHS[m - 1]} ${d}`, tidy((info.venue || '').replace(/\n/g, ', '))].filter(Boolean);
+  lines.forEach((text, i) => write(c, text, X[1], middle + 14 + (i - (lines.length - 1) / 2) * 45, thin(37, { maxWidth: COL - 36 }), INK));
   return c;
+}
+/** One winner: the photo over two columns, the place in the third. */
+function alone(c, w, tone, mark) {
+  const foot = 1350;
+  c.fillStyle = TONE[tone].block;
+  c.fillRect(0, 0, W, foot);
+  place(c, 0, 0, COL * 2, w.shot, w.avatar, tone);
+  write(c, 'അഭിനന്ദനങ്ങൾ', X[2], 142, thin(64, { maxWidth: ONE }), '#fff');
+  numeral(c, mark, X[2], foot - 56, ONE, 420);
+  write(c, w.big, X[0], 1568, heavy(208, { maxLines: 2, twoScale: 0.48, step: 1.1 }), BLUE);
+  if (w.small) write(c, w.small, X[0], 1672, thin(58), INK);
+  if (w.grade) write(c, w.grade, X[2], 1672, thin(58, { maxWidth: ONE }), INK);
+  write(c, w.item, X[0], 1800, heavy(92, { maxWidth: COL * 2 - LEFT, maxLines: 1 }), INK);
+  write(c, w.cat, X[2], 1800, thin(58, { maxWidth: ONE }), INK);
 }
 
 /** winner: { name, item, position, grade, madrasa }; look: { shot, avatar }; info: the public settings. */
 export async function paintPoster(canvas, winner, look, info) {
-  const result = resultOf(winner);
-  const tone = RESULT[result];
-  const [bg] = await Promise.all([image(result + '.jpg'), fontsReady()]);
-  const c = start(canvas, bg);
-  common(c, info, ACCENT[tone]);
-  framed(c, FRAME.x, FRAME.y, FRAME.w, look.shot, look.avatar || avatarFor(winner.item), tone);
+  const c = await start(canvas, info);
   const it = items.get(winner.item);
-  const last = block(c, it.ml, TEXT.event, 28, DEEP[tone]);
-  c.font = font(TEXT.category.weight, TEXT.category.size);
-  c.fillStyle = '#3d3d3d';
-  c.fillText(it.cat, TEXT.event.cx, last + TEXT.category.gap);
-  block(c, winner.name, TEXT.name, 0, DEEP[tone]);
-  block(c, madrasaName(winner.madrasa, 'ml', info.madrasas), TEXT.madrasa);
+  const who = { big: winner.name, small: withMadrasa(madrasaName(winner.madrasa, 'ml', info.madrasas)), grade: winner.position ? positionText({ grade: winner.grade }, 'ml') : '', item: it.ml, cat: it.cat, shot: look.shot, avatar: look.avatar || avatarFor(winner.item) };
+  alone(c, who, toneOf(winner), String(winner.position || winner.grade));
 }
 export const toneOf = (winner) => RESULT[resultOf(winner)];
 
-/** rows: up to five { position, big, small, shot }, in order. */
+/** rows: up to five { position, big, small, shot }, in order. Everyone stands on the podium, the first in the middle. */
 export async function paintResults(canvas, item, rows, info) {
-  const [bg, badges] = await Promise.all([image('results.jpg'), Promise.all([1, 2, 3].map((n) => image(`badge-${n}.webp`))), fontsReady()]);
-  const c = start(canvas, bg);
-  common(c, info, ACCENT.gold);
+  const c = await start(canvas, info);
   const it = items.get(item);
-  c.font = font(600, SHEET.label.size);
-  c.fillStyle = '#737373';
-  c.fillText(SHEET.label.text, SHEET.left, SHEET.label.base);
-  const T = SHEET.title;
-  const L = fit(c, it.ml, T);
-  c.font = font(T.weight, L.size);
-  c.fillStyle = DEEP.gold;
-  let y = L.lines.length === 1 ? T.base : T.base - 14;
-  for (const line of L.lines) (c.fillText(line, SHEET.left, y), (y += L.size * 1.16));
-  y += SHEET.category.gap - L.size * 1.16;
-  c.font = font(500, SHEET.category.size);
-  c.fillStyle = '#3d3d3d';
-  c.fillText(it.cat, SHEET.left, y);
-  c.fillStyle = ACCENT.gold;
-  c.fillRect(SHEET.left, y + 26, 190, 5);
+  const looks = (row) => row.avatar || avatarFor(item);
+  if (rows.length === 1) return alone(c, { ...rows[0], item: it.ml, cat: it.cat, avatar: looks(rows[0]) }, toneOfPlace(rows[0].position), String(rows[0].position));
+  write(c, `${it.cat}  ·  മത്സരഫലം`, X[0], 142, thin(58, { maxWidth: COL * 2 - LEFT }), INK);
+  if (rows.length > 2) write(c, 'അഭിനന്ദനങ്ങൾ', X[2], 142, thin(64, { maxWidth: ONE }), INK);
+  write(c, it.ml, X[0], 302, heavy(150), BLUE);
 
-  // Side by side: photo, rank, name, madrasa. One or two winners keep the size of three and are centred.
-  const C = SHEET.cols;
-  const top = y + 58;
-  const span = SHEET.right - SHEET.left;
-  const n = rows.length;
-  const col = (span - (Math.max(3, n) - 1) * C.gap) / Math.max(3, n);
-  const x0 = SHEET.left + (span - (n * col + (n - 1) * C.gap)) / 2;
-  const k = Math.min(1, (C.bottom - top) / C.height, col / 300);
-  c.textAlign = 'center';
-  rows.forEach((row, i) => {
-    const tone = RESULT['rank-' + row.position];
-    const mid = x0 + i * (col + C.gap) + col / 2;
-    const pw = C.photo * k;
-    framed(c, mid - pw / 2, top, pw, row.shot, avatarFor(item), tone);
-    let at = top + (pw * FRAME.h) / FRAME.w + 10 * k;
-    const box = C.badge * k;
-    const img = badges[row.position - 1];
-    const s = Math.min(box / img.width, box / img.height);
-    c.drawImage(img, mid - (img.width * s) / 2, at + (box - img.height * s) / 2, img.width * s, img.height * s);
-    at += box + 4 * k;
-    const N = fit(c, tidy(row.big), { size: C.name * k, weight: 600, maxWidth: col, maxLines: 2, twoScale: 0.88 });
-    c.font = font(600, N.size);
-    c.fillStyle = DEEP[tone];
-    for (const line of N.lines) c.fillText(line, mid, (at += N.size * 1.06));
-    if (!row.small) return;
-    const M = fit(c, tidy(row.small), { size: C.madrasa * Math.max(k, 0.8), weight: 500, maxWidth: col, maxLines: 2, twoScale: 0.92 });
-    c.font = font(500, M.size);
-    c.fillStyle = '#333';
-    at += 6 * k;
-    for (const line of M.lines) c.fillText(line, mid, (at += M.size * 1.2));
+  const by = (p) => rows.filter((r) => +r.position === p);
+  const row = by(1).length ? [...by(2), ...by(1), ...by(3)] : rows;
+  const n = row.length;
+  // up to three fill the sheet's own columns; four or five share the width between the margins
+  const full = n <= 3;
+  const gap = full ? 0 : 20;
+  const col = full ? COL : (WIDE - gap * (n - 1)) / n;
+  const x0 = full ? 0 : LEFT;
+  const inset = full ? LEFT : 0;
+  const ground = 1476;
+  const top = 384;
+  const step = 84;
+  const best = Math.min(...row.map((r) => +r.position));
+  const name = heavy(full ? 92 : 76, { maxWidth: col - inset - (full ? 20 : 4), maxLines: 2, twoScale: 1, step: 1.12, down: true });
+  const small = thin(full ? 46 : 38, { maxWidth: name.maxWidth, maxLines: 2, twoScale: 1, step: 1.2, down: true });
+  row.forEach((r, i) => {
+    const x = x0 + i * (col + gap);
+    const y = top + (r.position - best) * step;
+    const tone = toneOfPlace(r.position);
+    const photo = (col * FRAME.h) / FRAME.w;
+    c.fillStyle = TONE[tone].block;
+    c.fillRect(x, y + photo - 1, col, ground - y - photo + 1);
+    place(c, x, y, col, r.shot, looks(r), tone);
+    const from = x + (inset || 24);
+    numeral(c, String(r.position), from, ground - 36, x + col - from - 24, ground - y - photo - 72);
   });
+  if (n === 2) {
+    // the third column is not left empty: it carries the congratulations
+    const y = top + step * 2;
+    c.fillStyle = BLUE;
+    c.beginPath();
+    c.roundRect(COL * 2, y, COL, ground - y, [0, CURVE, 0, 0]);
+    c.fill();
+    write(c, 'അഭിനന്ദനങ്ങൾ', X[2], ground - 40, thin(64, { maxWidth: ONE }), '#fff');
+  }
+  // names start on one line, and so do the madrasas
+  const under = Math.max(...row.map((r, i) => write(c, r.big, x0 + i * (col + gap) + inset, ground + 108, name, BLUE)));
+  row.forEach((r, i) => r.small && write(c, r.small, x0 + i * (col + gap) + inset, under + 84, small, INK));
 }
 export const toJpeg = (canvas) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('The poster could not be made.'))), 'image/jpeg', 0.92));
 

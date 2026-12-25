@@ -22,7 +22,7 @@ form .status { margin-top: 10px; }
 .result h2 { margin: 0; font-size: clamp(24px, 4vw, 34px); line-height: 1.25; font-weight: 600; color: var(--blue); overflow-wrap: anywhere; }
 .result .won { margin: 4px 0 0; font-weight: 500; }
 .result .from { margin: 0; color: var(--muted); }
-#sheet { display: block; width: 100%; height: auto; aspect-ratio: 842.25 / 595.5; margin: 18px 0; background: var(--cream); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(35 31 32 / .1); }
+#sheet { display: block; width: 100%; height: auto; aspect-ratio: 11 / 7.8; margin: 18px 0; background: var(--cream); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(35 31 32 / .1); }
 .dl { display: flex; flex-wrap: wrap; gap: 10px; }
 .dl .btn { flex: 1 1 180px; min-height: 52px; }
 footer { margin-top: auto; padding-top: 40px; color: var(--muted); font-size: 14px; }
@@ -45,10 +45,13 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 500; }
 .big { width: 100%; min-height: 54px; margin-top: 26px; }
 .who { margin: 6px 0 0; font-weight: 500; }
 .photo { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 24px; margin: 18px 0; align-items: start; }
-#window { display: block; width: 100%; aspect-ratio: 572 / 663; border-radius: 18px; }
+#window { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 18px; }
 #window.movable { cursor: grab; touch-action: none; }
 #window.movable:active { cursor: grabbing; }
 .photo-tools { display: grid; gap: 12px; }
+.zoom { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; }
+.zoom input { flex: 1; min-width: 0; }
+.zoom .btn { min-width: 44px; min-height: 44px; padding: 0; font-size: 22px; line-height: 1; }
 .photo-tools label { margin: 0; }
 .photo-tools label.btn { font-weight: 600; }
 .photo-tools .status { min-height: 0; }

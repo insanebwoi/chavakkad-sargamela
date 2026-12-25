@@ -23,9 +23,11 @@
   <div class="wrap" id="app" hidden>
     <header class="top">
       <h1>Sargamela admin <span id="complex-name"></span></h1>
+      <button type="button" id="net" title="Check again" aria-live="polite"></button>
       <nav class="tabs" role="tablist">
-        <button role="tab" id="tab-add" aria-controls="add">Add winners</button>
+        <button role="tab" id="tab-add" aria-controls="add">Add students</button>
         <button role="tab" id="tab-reg" aria-controls="reg">Certificates <span id="total"></span></button>
+        <button role="tab" id="tab-prt" aria-controls="prt">Print</button>
         <button role="tab" id="tab-pos" aria-controls="pos">Posters</button>
         <button role="tab" id="tab-set" aria-controls="set">Settings</button>
       </nav>
@@ -41,8 +43,8 @@
           <div class="pick" id="items"></div>
         </section>
         <section id="winners-box">
-          <h2 id="winners-title">Winners</h2>
-          <p class="help">For a group item, put one name on each line. Every child gets their own certificate.</p>
+          <h2 id="winners-title">Students</h2>
+          <p class="help">Every student can get a certificate. Without 1st, 2nd or 3rd, leave the position at None and choose the grade: the A, B or C is then printed large in the corner. For several students of one madrasa, or a group item, put one name on each line.</p>
           <div class="winner heads"><span>Position</span><span>Grade</span><span>Name</span><span>Madrasa</span></div>
           <div id="winners"></div>
           <div class="save-row"><button class="btn" id="add-row" type="button">Add a row</button></div>
@@ -53,9 +55,9 @@
         </section>
         <section>
           <details id="many">
-            <summary>Add many winners from Excel</summary>
+            <summary>Add many students from Excel</summary>
             <p class="help">Copy the rows in Excel or Google Sheets and paste them here, or choose a CSV file. Columns: Name, Item, Category, Position, Grade, Madrasa. The item can be its code number from the manual, and then the category can stay empty.</p>
-            <textarea id="bulk" rows="7" spellcheck="false" aria-label="Winners, one per line"></textarea>
+            <textarea id="bulk" rows="7" spellcheck="false" aria-label="Students, one per line"></textarea>
             <div class="line" style="margin:10px 0">
               <button class="btn" type="button" id="bulk-choose">Choose a CSV file</button>
               <button class="plain" type="button" id="bulk-sample">Download a sample</button>
@@ -76,10 +78,10 @@
           <select id="f-cat" aria-label="Category"></select>
           <select id="f-mad" aria-label="Madrasa"></select>
         </div>
-        <p class="help" id="local-note" hidden>This is the test copy. Links made here open only on this computer, so make the real certificates on the online site.</p>
+        <p class="help" id="local-note" hidden>Links made here open only on this computer. To move everything to the online site, use Backup in Settings.</p>
         <div class="bulkbar" id="bulkbar">
           <b id="picked"></b>
-          <button class="btn primary" type="button" id="print">Print</button>
+          <button class="btn primary" type="button" id="print">Print…</button>
           <button class="btn" type="button" id="download">Download PDF</button>
           <button class="btn" type="button" id="links">Copy links</button>
           <button class="btn" type="button" id="csv">Download list</button>
@@ -87,11 +89,56 @@
         </div>
         <div class="scroll reg">
           <table>
-            <thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>Winner</th><th>Item</th><th>Position</th><th>Number</th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>Student</th><th>Item</th><th>Position</th><th>Number</th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
           <p class="empty" id="empty"></p>
         </div>
+      </div>
+
+      <div class="panel" id="prt" role="tabpanel" aria-labelledby="tab-prt" hidden>
+        <section>
+          <h2>Students</h2>
+          <div class="pick" id="prt-sets" role="group" aria-label="Which students">
+            <button type="button" data-set="all">All students <small></small></button><button type="button" data-set="places">1st, 2nd, 3rd <small></small></button><button type="button" data-set="grades">Grade only <small></small></button>
+          </div>
+          <p class="line"><b id="prt-picked"></b><button class="plain" type="button" id="prt-choose">Choose one by one</button></p>
+        </section>
+        <section>
+          <h2>What to print</h2>
+          <div class="pick" id="prt-what" role="group" aria-label="What to print">
+            <button type="button" data-w="names">Names only</button><button type="button" data-w="full">Full certificate</button>
+          </div>
+          <p class="help" data-what="names">For the ready-printed sheets: the name, the lines under it, and 1st, 2nd, 3rd or the grade.</p>
+          <p class="help" data-what="full">For plain paper or card: the design and the details together.</p>
+          <button class="btn primary" type="button" id="do-print">Print</button>
+          <div id="prt-more" role="group" aria-labelledby="more-title" tabindex="-1" hidden>
+            <h2 id="more-title">Printer settings</h2>
+            <h3 id="paper-title">Paper</h3>
+            <div class="pick" id="prt-paper" role="group" aria-labelledby="paper-title">
+              <button type="button" data-p="a4">A4</button><button type="button" data-p="own">11 × 7.8 in</button>
+            </div>
+            <div data-paper="a4">
+              <h3 id="right-title">Margin on the right</h3>
+              <div class="pick" id="prt-right" role="group" aria-labelledby="right-title">
+                <button type="button" data-mm="3">3 mm</button><button type="button" data-mm="6">6 mm</button><button type="button" data-mm="10">10 mm</button>
+              </div>
+            </div>
+            <p class="help" data-paper="own">If this size is not in the print box, add it once as a custom paper size in the printer's settings: 279 × 198 mm.</p>
+            <h3>If the print sits off</h3>
+            <div class="line">
+              <label class="mm">Move right, mm<input id="dx" type="number" step="0.5" min="-30" max="30" value="0"></label>
+              <label class="mm">Move down, mm<input id="dy" type="number" step="0.5" min="-30" max="30" value="0"></label>
+              <button class="plain" type="button" id="zero">Set to 0</button>
+            </div>
+            <p class="help">A minus number moves left or up. This computer remembers these settings.</p>
+            <div data-what="names">
+              <h3>With the name</h3>
+              <label class="tick"><input type="checkbox" id="top-lines" checked> Lines with the item, category and madrasa</label>
+              <label class="tick"><input type="checkbox" id="top-number"> Certificate number</label>
+            </div>
+          </div>
+        </section>
       </div>
 
       <div class="panel" id="pos" role="tabpanel" aria-labelledby="tab-pos" hidden>
@@ -124,12 +171,6 @@
           <div class="save-row"><button class="btn primary" type="button" id="s-save3">Save settings</button></div>
         </section>
         <section>
-          <h2>Certificate design</h2>
-          <p class="help">Choose one. It applies to every certificate at once, also those already sent.</p>
-          <div class="designs" id="designs"></div>
-          <label class="tick"><input type="checkbox" id="s-qr"> Show the QR code and link to the e-certificate</label>
-        </section>
-        <section>
           <h2>Certificate</h2>
           <label class="field"><span>Name of the complex, above the title</span><input id="s-complex" maxlength="80"></label>
           <div class="field"><span>Position, category and item are written in</span>
@@ -149,22 +190,15 @@
           <div class="save-row"><button class="btn primary" type="button" id="s-save2">Save settings</button></div>
         </section>
         <section>
-          <h2>Printing on ready-printed paper</h2>
-          <p class="help">If the coloured design is printed first at a press, print the empty design there, then add only the winners' details with an office printer. Do one test on plain paper and hold it against a printed sheet. If the words sit off, enter how far to move them. A minus number moves left or up. 1st, 2nd, 3rd or the grade is added with the winner's details. The Poster design is gold on ready-printed paper, whatever the result.</p>
-          <div class="line">
-            <label class="mm">Right, mm<input id="dx" type="number" step="0.5" value="0"></label>
-            <label class="mm">Down, mm<input id="dy" type="number" step="0.5" value="0"></label>
-          </div>
-          <div class="save-row">
-            <button class="btn" type="button" id="blank">Download empty design</button>
-            <button class="btn" type="button" id="test">Print a test</button>
-            <button class="btn" type="button" id="details">Print details of selected</button>
-          </div>
+          <h2>Backup</h2>
+          <p class="help">One file with every certificate, the settings, the signatures and the seal. Add it on another computer or on the online site to have everything there too: nothing is doubled. Keep the file private.</p>
+          <div class="save-row"><button class="btn" type="button" id="backup">Download backup</button><button class="btn" type="button" id="restore">Add a backup</button></div>
+          <input id="restore-file" type="file" accept=".json,application/json" hidden>
         </section>
       </div>
 
       <aside class="preview">
-        <canvas id="sheet" width="1684" height="1191" role="img" aria-label="Certificate preview"></canvas>
+        <canvas id="sheet" width="1684" height="1194" role="img" aria-label="Certificate preview"></canvas>
         <canvas id="poster-sheet" width="1620" height="2025" role="img" aria-label="Poster preview" hidden></canvas>
         <div class="line" id="stepper"><button class="btn" type="button" id="prev" aria-label="Previous certificate">‹</button><span id="where"></span><button class="btn" type="button" id="next" aria-label="Next certificate">›</button></div>
       </aside>
@@ -186,10 +220,11 @@
     </form>
   </dialog>
   <dialog id="crop-box">
-    <h2>Position the photo</h2>
-    <p class="help">Drag to move it.</p>
+    <h2>Crop the photo</h2>
+    <p class="help">Drag the photo to move it. Pinch or use the slider to change its size.</p>
     <canvas id="crop"></canvas>
-    <label>Size<input id="crop-zoom" type="range" min="1" max="3" step="0.01"></label>
+    <div class="zoom"><button class="btn" type="button" id="crop-less" aria-label="Smaller">−</button><input id="crop-zoom" type="range" min="1" max="4" step="0.01" aria-label="Size"><button class="btn" type="button" id="crop-more" aria-label="Bigger">+</button></div>
+    <div class="line crop-acts"><button class="btn" type="button" id="crop-turn">Turn</button><button class="btn" type="button" id="crop-fit">Fit again</button><button class="btn" type="button" id="crop-change">Change photo</button></div>
     <label class="check"><input id="crop-cut" type="checkbox"><span id="crop-cut-text">Remove the background</span></label>
     <button class="btn primary" type="button" id="crop-done">Done</button>
   </dialog>

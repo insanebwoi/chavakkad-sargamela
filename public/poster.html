@@ -41,9 +41,9 @@
           <div class="photo-tools">
             <input class="sr" id="file" type="file" accept="image/*"><label class="btn" for="file" id="choose"></label>
             <button class="btn" type="button" id="drop" data-t="remove" hidden>ഫോട്ടോ ഒഴിവാക്കുക</button>
-            <label id="zoom-box" hidden><span data-t="zoom">വലുപ്പം</span><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+            <div id="zoom-box" hidden><label for="zoom" data-t="zoom">വലുപ്പം</label><div class="zoom"><button class="btn" type="button" id="less" aria-label="−">−</button><input id="zoom" type="range" min="1" max="4" step="0.01" value="1"><button class="btn" type="button" id="more" aria-label="+">+</button></div><div class="pick"><button type="button" id="turn" data-t="turn">തിരിക്കുക</button><button type="button" id="fit" data-t="fit">ആദ്യത്തെ പോലെ</button></div></div>
             <label class="check" id="cut-box" hidden><input id="cut" type="checkbox" checked><span data-t="cut">പശ്ചാത്തലം നീക്കുക</span></label>
-            <div id="avatars"><span data-t="avatar">ഫോട്ടോ ഇല്ലെങ്കിൽ വരുന്ന ചിത്രം</span><div class="pick"><button type="button" data-a="common" data-t="common">പൊതുവായത്</button><button type="button" data-a="girl" data-t="girl">പെൺകുട്ടി</button></div></div>
+            <div id="avatars"><span data-t="avatar">ഫോട്ടോ ഇല്ലെങ്കിൽ വരുന്ന ചിത്രം</span><div class="pick"><button type="button" data-a="common" data-t="common">പൊതുവായത്</button><button type="button" data-a="boy" data-t="boy">ആൺകുട്ടി</button><button type="button" data-a="girl" data-t="girl">പെൺകുട്ടി</button></div></div>
             <p class="status" id="photo-status" role="status" aria-live="polite"></p>
           </div>
         </div>

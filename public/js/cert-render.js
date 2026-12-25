@@ -1,73 +1,27 @@
-// Draws a winner's certificate: on screen, as an image and as a PDF, for both the admin panel and the
-// public page. There are three designs: 'tiles' (a frame of Sargamela tiles), 'poster' (from the Palakkad
-// winner poster; gold, green or blue by result) and 'quilt' (the designer's PDF). The background picture holds the artwork, logos, title and signature lines; everything that changes (complex, the winner's
-// details, number, QR code, signatures, seal) is placed here. Positions are in points: a page is 842.25 × 595.5.
-import { A4L, buildPdf, deflate } from './cert-pdf.js';
+// Draws a student's certificate: on screen, as an image and as a PDF, for both the admin panel and the public page.
+// The background picture holds the frame of Sargamela tiles, the logos, the title and the signature lines; everything that
+// changes (complex, the student's details, number, signatures, seal) is placed here. Positions are in design points: the
+// design is 842.25 × 595.5 (A4) and is made to fit the size of the certificate, PAGE in cert-pdf.js. The two shapes differ by 0.3%.
+import { PAGE, buildPdf, deflate } from './cert-pdf.js';
 import { SARGAMELA } from './events.js';
 import { madrasaName } from './madrasas.js';
-import { qrSquares } from './qr.js';
 
 export const D = { w: 842.25, h: 595.5 };
-const PT = A4L.w / D.w;
-const MM = 297 / D.w; // mm per design point
-const PDF_K = 400 / 25.4 * MM; // text is drawn at 400 dpi for PDFs
+const X = PAGE.w / D.w; // design points → points on the page, across and down
+const Y = PAGE.h / D.h;
+const MM = 25.4 / 72; // mm in a point
+const PDF_K = 400 / 72 * Y; // text is drawn at 400 dpi for PDFs
 
 const INK = [35, 31, 32];
-const VALUE = [12, 78, 158]; // the blue of the title's first letter
+const SOFT = [96, 90, 87];
 const FONT = '"Poppins", "Anek SC"';
-const LEFT = 345;
-const RIGHT = 779; // where the dotted lines end
-const ROWS = [
-  ['Name:', 313],
-  ['Position:', 346],
-  ['Category:', 379],
-  ['Item:', 411.9],
-  ['Madrasa:', 444.6],
-];
-// The designs. Pictures: signatures stand on their lines, the seal is centred between them. qr: the code that
-// opens the e-certificate, with its left, top and size. link: the same address in words, on the baseline given.
-export const TEMPLATES = {
-  tiles: {
-    name: 'Tiles',
-    look: (r, design) => (design.qr ? '/assets/img/tiles-qr' : '/assets/img/tiles'), // tiles-qr has the blue corner for the code
-    write: tiles,
-    pictures: {
-      sig1: { x: 177, y: 414, w: 120, h: 58, foot: true },
-      sig2: { x: 545.25, y: 414, w: 120, h: 58, foot: true },
-      seal: { x: 382.1, y: 422, w: 78, h: 78 },
-    },
-    qr: { x: 22.65, y: 491.25, size: 75 },
-    link: { center: 421.125, base: 528.5, max: 460, size: 8 },
-  },
-  poster: {
-    name: 'Poster',
-    look: (r) => `/assets/img/poster-${toneOf(r)}`,
-    write: poster,
-    pictures: {
-      sig1: { x: 153.75, y: 464, w: 120, h: 55, foot: true },
-      sig2: { x: 386.25, y: 464, w: 120, h: 55, foot: true },
-      seal: { x: 289, y: 463, w: 82, h: 82 },
-    },
-    qr: { x: 529, y: 522, size: 56 },
-    link: { x: 142.5, base: 578, max: 370, size: 8 },
-  },
-  quilt: {
-    name: 'Quilt',
-    look: () => '/assets/img/base',
-    write: quilt,
-    pictures: {
-      sig1: { x: 345, y: 458, w: 105, h: 64, foot: true },
-      sig2: { x: 620.5, y: 458, w: 105, h: 64, foot: true },
-      seal: { x: 489.5, y: 463, w: 93, h: 93 },
-    },
-    qr: { x: 123.4, y: 442, size: 74 },
-    link: { x: LEFT, base: 580, max: 320, size: 8 },
-  },
+const LOOK = '/assets/img/tiles';
+// Signatures stand on their lines, the seal is centred between them.
+const PICTURES = {
+  sig1: { x: 177, y: 414, w: 120, h: 58, foot: true },
+  sig2: { x: 545.25, y: 414, w: 120, h: 58, foot: true },
+  seal: { x: 382.1, y: 422, w: 78, h: 78 },
 };
-export const DEFAULT_TEMPLATE = 'tiles';
-const templateOf = (design) => TEMPLATES[design.template] || TEMPLATES[DEFAULT_TEMPLATE];
-const resultOf = (r) => r?.position || r?.grade || '';
-const toneOf = (r) => ({ 2: 'green', B: 'green', 3: 'blue', C: 'blue' })[resultOf(r)] || 'gold'; // the empty design is gold
 
 /* ── the words on the certificate ── */
 const items = new Map(SARGAMELA.events.map((e) => [e[0], e]));
@@ -106,15 +60,10 @@ function line(text, { weight, size, min = size, x, base, max = Infinity, family 
   c.fillText(text, 0, 0);
   return { canvas, color, x: x - pad, y: base - up, w: canvas.width / k, h: canvas.height / k, end: x + w * squeeze };
 }
-/** A dotted line, from `from` to `right`; dots of every row line up with each other. */
-function dots(from, base, k, right = RIGHT) {
-  const step = widthOf('.', css(400, 23.92));
-  const n = Math.floor((right - from) / step);
-  return n < 2 ? null : line('.'.repeat(n), { weight: 400, size: 23.92, x: right - n * step, base }, k);
-}
-
 /** Several pieces in one centred row: [[text, weight], …], made smaller together until they fit. */
 function row(segs, { center, base, size, min = 8, max, color = INK }, k) {
+  segs = segs.filter(([text]) => text); // details not filled in yet: an empty text has no width to fit or draw
+  if (!segs.length) return [];
   const full = (s) => segs.reduce((n, [t, w]) => n + widthOf(t, css(w, s)), 0) + (segs.length - 1) * s * 0.27;
   while (full(size) > max && size > min) size -= 0.25;
   const fit = Math.min(1, max / full(size));
@@ -131,41 +80,29 @@ const native = (v) => (/[\u0d00-\u0d7f]/.test(v) ? 1.14 : 1); // Malayalam lette
 const shared = new Map();
 const once = (key, make) => shared.get(key) || (shared.set(key, make()), shared.get(key));
 
-function quilt(out, r, design, mode, k) {
-  const printed = mode !== 'print';
-  if (printed) {
-    out.push(once(`c|${design.complex}|${k}`, () => line(design.complex, { weight: 500, size: 20.08, min: 10, x: 348.3, base: 152.8, max: 400, family: '"Anek SC"' }, k)));
-    ROWS.forEach(([label, base]) => out.push(once(`l|${label}|${k}`, () => line(label, { weight: 400, size: 23.92, x: LEFT, base }, k))));
-  }
-  const vals = r ? values(r, design) : [];
-  ROWS.forEach(([label, base], i) => {
-    const from = LEFT + widthOf(label + ' ', css(400, 23.92));
-    let end = from;
-    if (vals[i]) {
-      // on ready-printed paper the words sit just above the dotted line instead of replacing it
-      const v = line(vals[i], { weight: 600, size: 21, min: 11, x: from + 2, base: printed ? base : base - 4, max: RIGHT - from - 2, color: VALUE }, k);
-      out.push(v);
-      end = v.end + 5;
-    }
-    if (printed) out.push(end === from ? once(`d|${label}|${k}`, () => dots(from, base, k)) : dots(end, base, k));
-  });
-  if (r?.no) out.push(line(`Certificate No: ${r.no}`, { weight: 500, size: 8.5, x: LEFT, base: 568 }, k));
-}
+/** The top layer has the name and the place; the lines and the number are chosen in Print. A finished certificate has everything. */
+export const TOP = { lines: true, number: false };
+const carries = (what, design, mode) => mode !== 'print' || (design.top || TOP)[what];
 
-/* ── the Tiles design: everything centred, the number in the yellow corner and the QR code in the blue one ── */
+/* ── everything centred, the result in the yellow corner ── */
 const MID = 421.125;
 // 1st, 2nd, 3rd: the small letters, the left edge of the number and of the letters
 const NTH = { 1: ['st', 749.1, 780.7], 2: ['nd', 733, 783.6], 3: ['rd', 736, 787.9] };
-const GET = { en: 'Download e-certificate', ml: 'ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ്' };
-function tiles(out, r, design, mode, k) {
+function rule(x, y, w) {
+  const color = [138, 132, 123];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 4;
+  const c = canvas.getContext('2d');
+  c.fillStyle = `rgb(${color})`;
+  c.fillRect(0, 0, 4, 4);
+  return { canvas, color, x, y, w, h: 0.25 };
+}
+function write(out, r, design, mode, k) {
   const lang = design.lang === 'ml' ? 'ml' : 'en';
   if (mode !== 'print') {
     out.push(...once(`tc|${design.complex}|${k}`, () => row([[design.complex, 500]], { center: MID, base: 144.5, size: 19.5, max: 600 }, k)));
     const words = { en: 'This certificate is awarded to', ml: 'വിജയി' }[lang];
     out.push(...once(`tw|${lang}|${k}`, () => row([[words, 500]], { center: MID, base: 292.5, size: 12 * native(words), max: 400, color: SOFT }, k)));
-    if (design.qr) out.push(...once(`tq|${lang}|${k}`, () => row([[GET[lang], 600]], { center: 60.15, base: 587, size: 8.4, min: 5, max: 108, color: [255, 255, 255] }, k)));
-  }
-  if (mode !== 'print') {
     // under each signature line: the name, if there is one in Settings, then the office
     for (const [center, name, office] of [[237, design.name1, 'Convener'], [605.25, design.name2, 'Chairman']]) {
       out.push(...once(`ts|${name}|${office}|${k}`, () => [
@@ -175,19 +112,25 @@ function tiles(out, r, design, mode, k) {
     }
   }
   if (!r) {
-    for (const [base, half] of [[343, 200], [383, 200], [406, 150]]) out.push(dots(MID - half, base, k, MID + half));
+    // the same very thin lines as on the press file (tools/build_tiles.py): for writing by hand if the printer fails
+    for (const y of [351.5, 384.5, 408]) out.push(once(`tl|${y}`, () => rule(160, y, 522)));
     return;
   }
   out.push(...row([[r.name, 700]], { center: MID, base: 338, size: 42, min: 15, max: 520, color: [29, 71, 146] }, k));
   const [, position, category, item, madrasa] = values(r, design);
   const said = (v, word, known) => (known.test(v) ? v : `${v} ${word}`); // no "Madrasa Madrasa" when the name already has it
-  const what = lang === 'ml' ? [[item + ',', 600], [position, 600]] : [[position, 600], ['in', 500], [item, 600]];
-  const where = lang === 'ml'
-    ? `${category} വിഭാഗം, ${said(madrasa, 'മദ്റസ', /മദ്[രറ]സ|madra?s/i)}`
-    : `${category} category, ${said(madrasa, 'Madrasa', /madra?s|മദ്[രറ]സ/i)}`;
-  out.push(...row(what, { center: MID, base: 378.5, size: 13.9 * native(item), max: 520 }, k));
-  out.push(...row([[where, 500]], { center: MID, base: 401.5, size: 13.9 * native(where), max: 520 }, k));
-  if (r.no) out.push(...row([[`Certificate No: ${r.no}`, 600]], { center: MID, base: design.qr ? 516 : 521, size: 9, max: 400 }, k));
+  // in the preview some details may still be missing, so the words that join them appear only when they are needed
+  const both = position && item;
+  const what = lang === 'ml' ? [[both ? item + ',' : item, 600], [position, 600]] : [[position, 600], [both && 'in', 500], [item, 600]];
+  const where = [
+    category && `${category} ${lang === 'ml' ? 'വിഭാഗം' : 'category'}`,
+    madrasa && said(madrasa, lang === 'ml' ? 'മദ്റസ' : 'Madrasa', /മദ്[രറ]സ|madra?s/i),
+  ].filter(Boolean).join(', ');
+  if (carries('lines', design, mode)) {
+    out.push(...row(what, { center: MID, base: 378.5, size: 13.9 * native(item), max: 520 }, k));
+    out.push(...row([[where, 500]], { center: MID, base: 401.5, size: 13.9 * native(where), max: 520 }, k));
+  }
+  if (r.no && carries('number', design, mode)) out.push(...row([[`Certificate No: ${r.no}`, 600]], { center: MID, base: 521, size: 9, max: 400 }, k));
   const red = [234, 76, 70];
   const [nth, x, sx] = NTH[r.position] || [];
   if (nth) {
@@ -195,94 +138,19 @@ function tiles(out, r, design, mode, k) {
   } else if (!nth && r.grade) out.push(line(r.grade, { weight: 800, size: 103.5, x: 782 - widthOf(r.grade, css(800, 103.5)) / 2, base: 571.5, color: red }, k));
 }
 
-/* ── the way to the e-certificate: a QR code to scan and the address in words (both can be tapped in the PDF) ── */
 export const certLink = (r, design) => `${design.site || location.origin}/?no=${r.no}`;
-function qrCode(url, { x, y, size }) {
-  const rows = qrSquares(url);
-  const n = rows.length;
-  const px = Math.max(4, Math.ceil((size * PDF_K) / n)); // whole pixels for each square, so its edges stay sharp
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = n * px;
-  const c = canvas.getContext('2d');
-  c.fillStyle = `rgb(${INK})`;
-  rows.forEach((row, j) => row.forEach((dark, i) => dark && c.fillRect(i * px, j * px, px, px)));
-  return { canvas, color: INK, x, y, w: size, h: size };
-}
-/** The Quilt design has no place kept for the code, so it gets a white card on the pattern. */
-function card({ x, y, size }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 8;
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#fff';
-  c.fillRect(0, 0, 8, 8);
-  return { canvas, color: [255, 255, 255], x: x - 9, y: y - 9, w: size + 18, h: size + 18 };
-}
-function eCertificate(out, r, design, mode, k) {
-  if (!design.qr) return; // switched off in Settings
-  const { write, qr, link } = templateOf(design);
-  if (write === quilt && mode !== 'print') out.push(once('card', () => card(qr)));
-  if (!r?.no) return;
-  const url = certLink(r, design);
-  const text = `Download the e-certificate: ${url.replace(/^https?:\/\//, '')}`;
-  const at = link.center ? link : { ...link, center: link.x + Math.min(link.max, widthOf(text, css(500, link.size))) / 2 };
-  const words = row([[text, 500]], { ...at, min: 6 }, k);
-  out.push(qrCode(url, qr), ...words);
-  if (mode === 'full') out.push({ link: url, ...boxOf(qr) }, { link: url, x: words[0].x, y: link.base - link.size, w: words[0].w, h: link.size * 1.5 });
-}
-const boxOf = ({ x, y, size }) => ({ x, y, w: size, h: size });
-
-/* ── the Poster design: gold for first and A grade, green for second and B, blue for third and C ── */
-const DEEP = { gold: [138, 92, 11], green: [42, 87, 11], blue: [20, 71, 156] };
-const SOFT = [96, 90, 87];
-const LABELS = {
-  en: ['This certificate is awarded to', 'Position', 'Item', 'Category', 'Madrasa'],
-  ml: ['വിജയി', 'സ്ഥാനം', 'മത്സര ഇനം', 'വിഭാഗം', 'മദ്റസ'],
-};
-const FACTS = [[142.5, 200, 400], [355, 215, 400], [142.5, 200, 450], [355, 215, 450]]; // left, width, baseline: position, item, category, madrasa
-const NUMERAL = { x: 660, y: 288, h: 139.5 }; // its centre, top and height
-const numerals = {};
-function poster(out, r, design, mode, k) {
-  const printed = mode !== 'print';
-  const words = LABELS[design.lang === 'ml' ? 'ml' : 'en'];
-  const label = (text, x, base, size) => out.push(once(`pl|${text}|${x}|${k}`, () => line(text, { weight: 500, size: size * native(text), x, base, color: SOFT }, k)));
-  if (printed) {
-    out.push(once(`pc|${design.complex}|${k}`, () => line(design.complex, { weight: 500, size: 21, min: 10, x: 142.5, base: 122, max: 480, family: '"Anek SC"' }, k)));
-    label(words[0], 142.5, 287, 12.75);
-    FACTS.forEach(([x, , base], i) => label(words[i + 1], x, base - 18.5, 9.75));
-  }
-  if (!r) {
-    out.push(dots(142.5, 341, k, 565));
-    for (const [x, w, base] of FACTS) out.push(dots(x, base + 4, k, x + w));
-    return;
-  }
-  const color = printed ? DEEP[toneOf(r)] : INK; // ready-printed paper is gold for everyone
-  out.push(line(r.name, { weight: 700, size: 39.75 * native(r.name), min: 15, x: 142.5, base: 335, max: 425, color }, k));
-  const [, position, category, item, madrasa] = values(r, design);
-  [position, item, category, madrasa].forEach((v, i) => v && out.push(line(v, { weight: 600, size: 13.5 * native(v), min: 8, x: FACTS[i][0], base: FACTS[i][2], max: FACTS[i][1] }, k)));
-  const img = numerals[resultOf(r)];
-  if (img) {
-    const w = (img.width / img.height) * NUMERAL.h;
-    out.push({ img, x: NUMERAL.x - w / 2, y: NUMERAL.y, w, h: NUMERAL.h });
-  }
-  if (r.no) out.push(line(`Certificate No: ${r.no}`, { weight: 500, size: 9, x: 142.5, base: 565.5 }, k));
-}
-/** The result numerals must be loaded before parts() can place them. */
-const ready = (records, design) =>
-  Promise.all([fontsReady(), ...(templateOf(design).write === poster ? [...new Set(records.map(resultOf))].filter(Boolean).map(async (n) => (numerals[n] ||= await loadImage(`/assets/img/numeral-${n}.webp`))) : [])]);
 
 /**
  * Everything placed on one certificate, in order.
  * mode: 'full'  the finished certificate
  *       'print' only the winner's details, for paper that already has the design on it
- *       'blank' the design with empty dotted lines, to print that paper
+ *       'blank' the design with empty lines, to print that paper
  */
 export function parts(r, design, mode, k) {
   const out = [];
-  const { write, pictures } = templateOf(design);
   write(out, mode === 'blank' ? null : r, design, mode, k);
-  eCertificate(out, mode === 'blank' ? null : r, design, mode, k);
   if (mode !== 'print') {
-    for (const [name, box] of Object.entries(pictures)) {
+    for (const [name, box] of Object.entries(PICTURES)) {
       const img = design.pics?.[name];
       if (!img) continue;
       const s = Math.min(box.w / img.width, box.h / img.height);
@@ -293,6 +161,11 @@ export function parts(r, design, mode, k) {
   }
   return out.filter(Boolean);
 }
+
+/**
+ * What goes on a page: a mode of parts(), or 'sheet', the student's details on the ready-printed sheet as it will look in the end.
+ */
+const compose = (r, design, mode, k) => (mode === 'sheet' ? [...parts(null, design, 'blank', k), ...parts(r, design, 'print', k)] : parts(r, design, mode, k));
 
 /* ── getting ready ── */
 let fonts;
@@ -317,36 +190,36 @@ export async function prepare(settings) {
 }
 
 /* ── on screen, and as an image ── */
-const bases = {};
-const baseImage = (src) => (bases[src] ||= loadImage(src));
+const backs = {};
+const back = (src) => (backs[src] ||= loadImage(src));
 let turn = 0;
-export async function paint(canvas, r, design, mode = 'full', sharp = false) {
+export async function paint(canvas, r, design, mode = 'full', { sharp = false } = {}) {
   const mine = (canvas.dataset.turn = String(++turn));
-  const [img] = await Promise.all([baseImage(templateOf(design).look(r, design) + (sharp ? '-300dpi.jpg' : '-preview.webp')), ready([r], design)]);
+  const [img] = await Promise.all([back(LOOK + (sharp ? '-300dpi.jpg' : '-preview.webp')), fontsReady()]);
   if (canvas.dataset.turn !== mine) return; // a newer drawing has started
   const c = canvas.getContext('2d');
   const k = canvas.width / D.w;
+  const ky = canvas.height / D.h;
   c.fillStyle = '#fff';
   c.fillRect(0, 0, canvas.width, canvas.height);
   if (mode !== 'print') c.drawImage(img, 0, 0, canvas.width, canvas.height);
-  for (const p of parts(r, design, mode, k)) if (!p.link) c.drawImage(p.canvas || p.img, p.x * k, p.y * k, p.w * k, p.h * k);
+  for (const p of compose(r, design, mode, k)) c.drawImage(p.canvas || p.img, p.x * k, p.y * ky, p.w * k, p.h * ky);
 }
 export async function toPng(r, design) {
   const c = document.createElement('canvas');
-  c.width = 3508; // A4 at 300 dpi
-  c.height = 2480;
-  await paint(c, r, design, 'full', true);
+  c.width = (PAGE.w / 72) * 300; // 300 dpi
+  c.height = (PAGE.h / 72) * 300;
+  await paint(c, r, design, 'full', { sharp: true });
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png'));
 }
 
 /* ── as a PDF ── */
-const jpegs = {};
-async function base(design, r) {
-  const src = templateOf(design).look(r, design) + '-300dpi.jpg';
-  if (jpegs[src]) return jpegs[src];
-  const res = await fetch(src);
+let jpeg;
+async function base() {
+  if (jpeg) return jpeg;
+  const res = await fetch(LOOK + '-300dpi.jpg');
   if (!res.ok) throw new Error('The certificate design could not be loaded.');
-  return (jpegs[src] = { kind: 'jpeg', data: new Uint8Array(await res.arrayBuffer()), pxW: 3510, pxH: 2482 });
+  return (jpeg = { kind: 'jpeg', data: new Uint8Array(await res.arrayBuffer()), pxW: 3510, pxH: 2482 });
 }
 const made = new WeakMap(); // canvas or picture → its PDF form, so shared parts are written once
 async function pdfImage(p) {
@@ -373,30 +246,21 @@ async function pdfImage(p) {
   made.set(src, out);
   return out;
 }
-/** mode as in parts(), or 'test': the details over a faint design. shift is [right, down] in mm. */
-export async function toPdf(records, design, mode = 'full', { shift = [0, 0], onProgress, title } = {}) {
-  await ready(records, design);
+/** mode as in compose(). For printing: shift is [right, down] in mm and moves the whole page, to make up for the printer; paper is a4() or one of PAPER. */
+export async function toPdf(records, design, mode = 'full', { shift = [0, 0], onProgress, title, paper } = {}) {
+  await fontsReady();
   const pages = [];
-  const place = async (p, move, opacity) => ({
-    ...(p.link ? { link: p.link } : { image: await pdfImage(p) }),
-    x: (p.x + (move ? shift[0] / MM : 0)) * PT,
-    y: (p.y + (move ? shift[1] / MM : 0)) * PT,
-    w: p.w * PT,
-    h: p.h * PT,
-    opacity,
-  });
+  const [dx, dy] = [shift[0] / MM / X, shift[1] / MM / Y];
+  const place = async (p) => ({ image: await pdfImage(p), x: (p.x + dx) * X, y: (p.y + dy) * Y, w: p.w * X, h: p.h * Y });
   for (let i = 0; i < records.length; i++) {
     const page = [];
-    const faint = mode === 'test' ? 0.25 : undefined;
-    if (mode !== 'print') page.push({ image: await base(design, mode === 'test' ? null : records[i]), x: 0, y: 0, w: A4L.w, h: A4L.h, opacity: faint });
-    if (mode === 'test') for (const p of parts(null, design, 'blank', PDF_K)) page.push(await place(p, false, faint));
-    const how = mode === 'test' ? 'print' : mode;
-    for (const p of parts(records[i], design, how, PDF_K)) page.push(await place(p, how === 'print'));
+    if (mode !== 'print') page.push({ image: await base(), x: dx * X, y: dy * Y, w: PAGE.w, h: PAGE.h });
+    for (const p of compose(records[i], design, mode, PDF_K)) page.push(await place(p));
     pages.push(page);
     onProgress?.(i + 1, records.length);
     if (i % 5 === 4) await new Promise((r) => setTimeout(r));
   }
-  return buildPdf(pages, title);
+  return buildPdf(pages, title, paper);
 }
 
 export function save(blob, filename) {

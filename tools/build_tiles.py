@@ -1,11 +1,11 @@
 """Make the tile artwork: the Tiles certificate, the pattern on the website, the small icon and the number font.
 
-Usage:  python tools/build_tiles.py [--qr]      (--qr keeps the corner for the QR code in the files for the press)
+Usage:  python tools/build_tiles.py
 Needs:  pip install pillow fonttools brotli pymupdf uharfbuzz, Node, and Google Chrome (set CHROME if it is somewhere else)
 
-Makes public/assets/img/tiles-300dpi.jpg, tiles-preview.webp, the same two as tiles-qr with the corner for the QR code, tiles.svg, favicon.svg and
+Makes public/assets/img/tiles-300dpi.jpg, tiles-preview.webp, tiles.svg, favicon.svg and
 public/assets/fonts/poppins-extrabold.woff2 (only 1st 2nd 3rd A B C), and the empty certificate for a press in print/. The tiles come from ideas/make_more.py and
-ideas/make_tiles.py. Words that change, the number and the QR code are placed by public/js/cert-render.js.
+ideas/make_tiles.py. Words that change, and the number, are placed by public/js/cert-render.js.
 """
 import io, os, re, subprocess, sys, tempfile
 import pymupdf, uharfbuzz as hb
@@ -18,7 +18,6 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-QR = "--qr" in sys.argv; sys.argv = [a for a in sys.argv if a != "--qr"]
 sys.path.insert(0, ROOT + "/ideas"); sys.dont_write_bytecode = True
 import make_more as M, make_tiles as T
 IMG, FONTS, ART = ROOT + "/public/assets/img/", ROOT + "/public/assets/fonts/", ROOT + "/ideas/art/"
@@ -35,7 +34,7 @@ def outline(font, char, w, h):
 
 arabic = TTFont(ART + "Lalezar-Regular.ttf")
 M.ICON.update({k: outline(arabic, c, 72, 74) for k, c in M.ARABIC.items()})
-M.ICON["letter"] = outline(TTFont(FONTS + "dhikk-extrabold.woff2"), "അ", 68, 68)
+M.ICON["letter"] = outline(TTFont(ART + "dhikk-extrabold.woff2"), "അ", 68, 68)
 xml = lambda s: re.sub(r'(\s[\w-]+)=([^\s"\'>/]+)', r'\1="\2"', s)      # HTML lets quotes be left out; an SVG file does not
 
 T.NAMES = [n for n in T.NAMES if n not in ("note", "star")]      # no music note or stars on the site or the certificate
@@ -45,21 +44,20 @@ wall = T.field([(x, y) for x in range(8) for y in range(8)], 100, seed=26, wrap=
 open(IMG + "tiles.svg", "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">{xml(wall)}</svg>')
 open(IMG + "favicon.svg", "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="{M.BLUE}"/>{M.icon("letter", M.CREAM, M.YELLOW, M.BLUE)}</svg>')
 
-# the certificate: the frame with a yellow corner for the number and a blue one for the QR code
+# the certificate: the frame with a yellow corner for the number
 sign = lambda x: f'<div style="left:{x}px;top:634px;width:216px;border-top:1px solid"></div>'
-for name, qr in (("tiles", False), ("tiles-qr", True)):
-    page = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:Poppins;font-weight:600;src:url("file://{FONTS}poppins-semibold.woff2")}}@font-face{{font-family:Poppins;font-weight:500;src:url("file://{FONTS}poppins-medium.woff2")}}
+page = f"""<!doctype html><meta charset=utf-8><style>@font-face{{font-family:Poppins;font-weight:600;src:url("file://{FONTS}poppins-semibold.woff2")}}@font-face{{font-family:Poppins;font-weight:500;src:url("file://{FONTS}poppins-medium.woff2")}}
 *{{margin:0;box-sizing:border-box}} html{{overflow:hidden;background:#fff}} body{{width:1123px;height:794px;position:relative;overflow:hidden;transform-origin:0 0;transform:scale({1755 / 1123},{1241 / 794});color:{M.INK};font:500 14px/1.3 Poppins}} body>*{{position:absolute}}</style><body>
-<svg style="left:0;top:0" width=1123 height=794>{M.frame(number=False, qr=qr)}</svg><img src="file://{ART}logos.png" style="left:384px;top:100px;width:356px"><img src="file://{ART}title.png" style="left:334px;top:204px;width:456px">
+<svg style="left:0;top:0" width=1123 height=794>{M.frame()}</svg><img src="file://{ART}logos.png" style="left:384px;top:100px;width:356px"><img src="file://{ART}title.png" style="left:334px;top:204px;width:456px">
 <div style="left:0;width:1123px;text-align:center;top:314px;font-size:22px;font-weight:600">CERTIFICATE OF MERIT</div>{sign(208)}{sign(699)}"""
-    with tempfile.TemporaryDirectory() as tmp:
-        open(tmp + "/t.html", "w").write(page)
-        subprocess.run([M.chrome.__globals__["CHROME"], "--headless=new", "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1755,1241", "--virtual-time-budget=5000", "--allow-file-access-from-files",
-                        f"--user-data-dir={tmp}/c", f"--screenshot={tmp}/t.png", f"file://{tmp}/t.html"], check=True, stderr=subprocess.DEVNULL)
-        im = Image.open(tmp + "/t.png").convert("RGB")
-    assert im.size == (3510, 2482), im.size
-    im.save(IMG + f"{name}-300dpi.jpg", quality=90, subsampling=0, dpi=(300, 300), optimize=True)
-    im.resize((1684, 1191), Image.LANCZOS).save(IMG + f"{name}-preview.webp", quality=88, method=6)
+with tempfile.TemporaryDirectory() as tmp:
+    open(tmp + "/t.html", "w").write(page)
+    subprocess.run([M.chrome.__globals__["CHROME"], "--headless=new", "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1755,1241", "--virtual-time-budget=5000", "--allow-file-access-from-files",
+                    f"--user-data-dir={tmp}/c", f"--screenshot={tmp}/t.png", f"file://{tmp}/t.html"], check=True, stderr=subprocess.DEVNULL)
+    im = Image.open(tmp + "/t.png").convert("RGB")
+assert im.size == (3510, 2482), im.size
+im.save(IMG + "tiles-300dpi.jpg", quality=90, subsampling=0, dpi=(300, 300), optimize=True)
+im.resize((1684, 1191), Image.LANCZOS).save(IMG + "tiles-preview.webp", quality=88, method=6)
 
 o = subset.Options(); o.flavor = "woff2"; o.layout_features = []
 f = subset.load_font(sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Library/Fonts/Poppins-ExtraBold.ttf"), o)
@@ -67,8 +65,10 @@ s = subset.Subsetter(o); s.populate(text="123ABCstndr"); s.subset(f); subset.sav
 
 # the empty certificate for a press, in sharp vector shapes: the same page with 3 mm of colour past the cut on every
 # side (the tiles mirrored at the edge, half a pixel under it so that no white line shows), and the words that never change. The winner's details are printed on it later
-# with Admin -> "Print details of selected". So these places must stay as they are in public/js/cert-render.js.
-B, W, H = 12, 1123, 794                                                     # css px; 12 px = 9 pt = 3.2 mm
+# with Admin -> Print. So these places must stay as they are in public/js/cert-render.js.
+B, W, H = 13, 1123, 794                                                     # css px: the design as drawn, and the colour past the cut
+PW, PH = 11 * 72, 7.8 * 72                                                  # points: the size of the certificate, as PAGE in public/js/cert-pdf.js
+SX, SY = PW / (W * .75), PH / (H * .75); BX, BY = B * .75 * SX, B * .75 * SY   # the design is made to fit it; 13 px is then 3.2 mm
 def shaper(file, **axes):
     f = TTFont(FONTS + file + ".woff2"); f.flavor = None
     if axes: f = instancer.instantiateVariableFont(f, axes)
@@ -97,21 +97,21 @@ signed = "".join(f'<rect x="{x}" y="634" width="216" height="1" fill="{M.INK}"/>
     for x, name, office in ((208, "Muhammedali Thachampara", "Convener"), (699, "Abdul Latheef", "Chairman"))) + picture("convener", 177, 414, 120, 58, True) + picture("chairman", 545.25, 414, 120, 58, True) + picture("seal", 382.1, 422, 78, 78, False)
 # very thin lines (0.25 pt, the least a press prints safely) for writing by hand if the printer fails; printed details stand just above them
 # (names and details are at most 520 pt wide in cert-render.js, so they never run past the lines)
-lines = "".join(f'<rect x="{160 / .75}" y="{y / .75}" width="{522 / .75}" height="{.25 / .75}" fill="#8a847b"/>'
+lines = "".join(f'<rect x="{160 / .75}" y="{y / .75}" width="{522 / .75}" height="{.25 / .75 / SY}" fill="#8a847b"/>'
     for y in (351.5, 384.5, 408))
 page = f"""<!doctype html><meta charset=utf-8><style>
-@page{{size:{W + 2 * B}px {H + 2 * B}px;margin:0}} *{{margin:0}} svg{{display:block}}</style>
-<svg width="{W + 2 * B}" height="{H + 2 * B}" viewBox="{-B} {-B} {W + 2 * B} {H + 2 * B}"><defs><g id="f">{M.frame(number=False, qr=QR)}</g></defs>{copies}<use href="#f"/>
+@page{{size:{PW + 2 * BX}pt {PH + 2 * BY}pt;margin:0}} *{{margin:0}} svg{{display:block}}</style>
+<svg style="width:{PW + 2 * BX}pt;height:{PH + 2 * BY - .2}pt" preserveAspectRatio="none" viewBox="{-B} {-B} {W + 2 * B} {H + 2 * B}"><defs><g id="f">{M.frame()}</g></defs>{copies}<use href="#f"/>
 <image href="file://{ART}logos.png" x="384" y="100" width="356"/><image href="file://{ART}title.png" x="334" y="204" width="456"/>
-{said(421.125, 144.5, 19.5, 500, M.INK, "KNM ചാവക്കാട് കോംപ്ലക്സ്")}{said(421.125, 292.5, 12, 500, M.SOFT, "This certificate is awarded to")}{said(60.15, 587, 8.4, 600, "#fff", "Download e-certificate") if QR else ""}
+{said(421.125, 144.5, 19.5, 500, M.INK, "KNM ചാവക്കാട് കോംപ്ലക്സ്")}{said(421.125, 292.5, 12, 500, M.SOFT, "This certificate is awarded to")}
 {said(421.125, 252.2, 16.5, 600, M.INK, "CERTIFICATE OF MERIT")}{lines}{signed}</svg>"""
 os.makedirs(ROOT + "/print", exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
     open(tmp + "/p.html", "w").write(page)
     subprocess.run([M.chrome.__globals__["CHROME"], "--headless=new", "--no-pdf-header-footer", "--virtual-time-budget=5000", "--allow-file-access-from-files", f"--user-data-dir={tmp}/c", f"--print-to-pdf={tmp}/p.pdf", f"file://{tmp}/p.html"], check=True, stderr=subprocess.DEVNULL)
-    for name, bleed in (("Sargamela certificate base - press with bleed", True), ("Sargamela certificate base - A4", False)):
+    for name, bleed in (("Sargamela certificate base - press with bleed", True), ("Sargamela certificate base - 11 x 7.8 in", False)):
         d = pymupdf.open(tmp + "/p.pdf"); assert len(d) == 1, len(d)
-        p = d[0]; h = p.mediabox.height; b = B * .75; cut = pymupdf.Rect(b, h - b - 595.28, b + 841.89, h - b)
-        if bleed: p.set_trimbox(pymupdf.Rect(b, b, b + 841.89, b + 595.28))
+        p = d[0]; h = p.mediabox.height; cut = pymupdf.Rect(BX, h - BY - PH, BX + PW, h - BY)
+        if bleed: p.set_trimbox(cut)
         else: p.set_mediabox(cut)
         d.set_metadata({"title": name}); d.save(f"{ROOT}/print/{name}.pdf", garbage=4, deflate=True)
