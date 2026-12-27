@@ -10,8 +10,8 @@ export const W = 1620;
 export const H = 2025;
 export const FRAME = { w: 540, h: 675 }; // the shape of every photo; drawn bigger or smaller on the posters
 export const MOST = 5; // winners that fit side by side on a results poster
-const INK = '#231f20';
-const BLUE = '#1d4792';
+export const INK = '#231f20';
+export const BLUE = '#1d4792';
 // the colour of a place, and its light shade behind a cut-out student or a drawn figure
 const TONE = {
   first: { block: '#ea4c46', soft: '#f9d3cd' },
@@ -46,7 +46,7 @@ const FIGURES = {
   ],
 };
 
-const items = new Map(SARGAMELA.events.map(([code, cat, ml]) => [code, { ml, cat: SARGAMELA.categories.find((c) => c.id === cat).ml }]));
+export const items = new Map(SARGAMELA.events.map(([code, cat, ml]) => [code, { ml, cat: SARGAMELA.categories.find((c) => c.id === cat).ml }]));
 /** A winner's background: the position decides, or the grade when there is no position. */
 export const resultOf = (r) => (r.position ? 'rank-' + r.position : 'grade-' + r.grade.toLowerCase());
 export const avatarFor = (item) => (SARGAMELA.girlsOnly.includes(item) ? 'girl' : 'common');
@@ -54,9 +54,9 @@ export const isGroup = (item) => SARGAMELA.groups.includes(item);
 
 const FONT = '"Anek SC", "Noto Sans Malayalam", sans-serif';
 const HEAVY = 'Dhikk, ' + FONT; // names, items and places; everything else is thin Anek
-const font = (weight, size, face = FONT) => `${weight} ${size}px ${face}`;
+export const font = (weight, size, face = FONT) => `${weight} ${size}px ${face}`;
 const loaded = {};
-const image = (name) =>
+export const image = (name) =>
   (loaded[name] ||= new Promise((ok, no) => {
     const i = new Image();
     i.onload = () => ok(i);
@@ -68,12 +68,12 @@ const image = (name) =>
   }));
 const fontsReady = () =>
   Promise.all([font(300, 50), font(900, 50, 'Dhikk')].flatMap((f) => [document.fonts.load(f, 'KNM 2026'), document.fonts.load(f, 'ചാവക്കാട്')]));
-const art = () => Promise.all([image('logos.webp'), image('title.webp'), fontsReady()]);
+export const art = () => Promise.all([image('logos.webp'), image('title.webp'), fontsReady()]);
 export const warmUp = () => art().catch(() => {});
 
 /* ── fitting text ── */
-const tidy = (s) => String(s).trim().replace(/\s+/g, ' ');
-function fit(c, text, o) {
+export const tidy = (s) => String(s).trim().replace(/\s+/g, ' ');
+export function fit(c, text, o) {
   const measure = (s) => ((c.font = font(o.weight, o.size, o.face)), c.measureText(s).width);
   const full = measure(text);
   if (full <= o.maxWidth) return { size: o.size, lines: [text] };
@@ -97,7 +97,7 @@ function line(c, text, x, y, colour) {
   c.fillText(text, x + c.measureText(text).actualBoundingBoxLeft, y);
 }
 /** Text in one or two lines, the last (or, with o.down, the first) baseline at y. Returns the last baseline. */
-function write(c, text, x, y, o, colour) {
+export function write(c, text, x, y, o, colour) {
   const L = fit(c, tidy(text), o);
   const step = L.size * (o.step || 1.1);
   if (!o.down) y -= step * (L.lines.length - 1);
@@ -107,10 +107,12 @@ function write(c, text, x, y, o, colour) {
 }
 
 /* ── the photo, in the frame's own units ── */
-const cover = (shot) => Math.max(FRAME.w / shot.photo.width, FRAME.h / shot.photo.height);
+const frameOf = (shot) => shot.frame || FRAME; // an event photo has its own shape
+export const cover = (shot) => Math.max(frameOf(shot).w / shot.photo.width, frameOf(shot).h / shot.photo.height);
 const cutOf = (shot) => (shot.useCut && shot.cut) || null;
 /** Keeps the photo where it can be: a whole photo always fills the frame; a cut-out may be smaller and moved about, but reaches the bottom. */
 export function clampShot(shot) {
+  const FRAME = frameOf(shot);
   const free = !!cutOf(shot);
   shot.zoom = Math.min(4, Math.max(free ? 0.6 : 1, shot.zoom));
   const s = cover(shot) * shot.zoom;
@@ -161,8 +163,8 @@ function place(c, x, y, w, ...what) {
   portrait(c, ...what);
   c.restore();
 }
-/** Thiruvatra → Thiruvatra Madrasa, unless the name already says so. */
-export const withMadrasa = (name) => (/മദ്റസ|മദ്രസ|madras/i.test(name) ? name : name + ' മദ്റസ');
+/** Salafiyya, Thiruvatra → Salafiyya Madrasa, Thiruvatra, unless the name already says so. */
+export const withMadrasa = (name) => (/മദ്റസ|മദ്രസ|madras/i.test(name) ? name : name.replace(/,|$/, ' മദ്റസ$&'));
 /** 1st, 2nd, 3rd, or a grade, as large as the room allows: standing on y, its ink from x, the small letters level with its top. */
 function numeral(c, mark, x, y, wide, high) {
   const nth = { 1: 'st', 2: 'nd', 3: 'rd' }[mark];
@@ -184,8 +186,8 @@ const LEFT = 84; // from a column's edge to its text line
 const X = [LEFT, COL + LEFT, COL * 2 + LEFT]; // the three lines every text starts from
 const WIDE = W - LEFT * 2;
 const ONE = COL - LEFT * 2; // the width of the last column's text
-const thin = (size, more) => ({ size, weight: 300, maxWidth: WIDE, maxLines: 1, ...more });
-const heavy = (size, more) => ({ size, weight: 900, face: HEAVY, maxWidth: WIDE, maxLines: 1, ...more });
+export const thin = (size, more) => ({ size, weight: 300, maxWidth: WIDE, maxLines: 1, ...more });
+export const heavy = (size, more) => ({ size, weight: 900, face: HEAVY, maxWidth: WIDE, maxLines: 1, ...more });
 const MONTHS = ['ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മെയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'];
 /** A white sheet with what every poster carries at its foot, one thing in each column: title; complex, date and place; logos. */
 async function start(canvas, info) {
@@ -298,3 +300,19 @@ export function caption(info, lines, lang) {
   ].join('\n');
 }
 export const mark = (position) => MARK[position] || '🏅';
+
+/** The winners of one item who have a position, in order. A group's children from one madrasa are one entry: the team. */
+export function entriesOf(records, item, madrasas) {
+  const out = new Map();
+  records.forEach((r, i) => {
+    if ((r.item || item) !== item || !r.position) return;
+    const key = isGroup(item) ? `${item}|${r.position}|${r.madrasa}` : r.no || String(i);
+    const e = out.get(key) || { key, position: r.position, from: r.madrasa, madrasa: withMadrasa(madrasaName(r.madrasa, 'ml', madrasas)), names: [] };
+    e.names.push(r.name);
+    out.set(key, e);
+  });
+  return [...out.values()].sort((a, b) => a.position - b.position).map((e) => {
+    const team = isGroup(item) && e.names.length > 1;
+    return { ...e, team, big: team ? e.madrasa : e.names[0], small: team ? (e.names.length <= 3 ? e.names.join(', ') : '') : e.madrasa };
+  });
+}

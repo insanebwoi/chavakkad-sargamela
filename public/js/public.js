@@ -7,9 +7,10 @@ import { readNumber } from './rules.js';
 
 const T = {
   ml: {
+    knm: 'കേരള നദ്‌വത്തുൽ മുജാഹിദീൻ', zone: 'ചാവക്കാട് സോണൽ കമ്മിറ്റി',
     heading: 'നിങ്ങളുടെ ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് ചെയ്യാം', label: 'സർട്ടിഫിക്കറ്റ് നമ്പർ', find: 'കാണുക',
     hint: 'നമ്പർ സർട്ടിഫിക്കറ്റിന്റെ താഴെ കാണാം.',
-    pdf: 'ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് (PDF)', png: 'ചിത്രം ഡൗൺലോഡ്', share: 'ഷെയർ ചെയ്യുക', poster: 'അഭിനന്ദന പോസ്റ്റർ ഉണ്ടാക്കുക', navCert: 'സർട്ടിഫിക്കറ്റ്', navPoster: 'പോസ്റ്റർ', other: 'English',
+    pdf: 'ഇ-സർട്ടിഫിക്കറ്റ് ഡൗൺലോഡ് (PDF)', png: 'ചിത്രം ഡൗൺലോഡ്', share: 'ഷെയർ ചെയ്യുക', poster: 'അഭിനന്ദന പോസ്റ്റർ ഉണ്ടാക്കുക', navCert: 'സർട്ടിഫിക്കറ്റ്', navResults: 'ഫലം', navFrame: 'ഫ്രെയിം', navPoster: 'പോസ്റ്റർ', other: 'English',
     format: 'നമ്പർ മുഴുവനായി ടൈപ്പ് ചെയ്യുക. ഉദാഹരണം: KNM/SM/2026/5830', checking: 'പരിശോധിക്കുന്നു…',
     none: (no) => `${no} എന്ന നമ്പറിൽ സർട്ടിഫിക്കറ്റ് ഇല്ല. നമ്പർ ഒന്നുകൂടി നോക്കുക.`,
     busy: 'കുറേ തവണ തെറ്റായ നമ്പർ നൽകി. പത്ത് മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
@@ -17,9 +18,10 @@ const T = {
     file: 'ഫയൽ തയ്യാറാക്കാൻ കഴിഞ്ഞില്ല. Chrome ബ്രൗസറിൽ തുറന്ന് വീണ്ടും ശ്രമിക്കുക.',
   },
   en: {
+    knm: 'Kerala Nadvathul Mujahideen', zone: 'Chavakkad Zonal Committee',
     heading: 'Download your e-certificate', label: 'Certificate number', find: 'Show',
     hint: 'The number is at the bottom of the certificate.',
-    pdf: 'Download e-certificate (PDF)', png: 'Download image', share: 'Share', poster: 'Make a poster', navCert: 'Certificate', navPoster: 'Poster', other: 'മലയാളം',
+    pdf: 'Download e-certificate (PDF)', png: 'Download image', share: 'Share', poster: 'Make a poster', navCert: 'Certificate', navResults: 'Results', navFrame: 'Frame', navPoster: 'Poster', other: 'മലയാളം',
     format: 'Type the full number, for example KNM/SM/2026/5830.', checking: 'Checking…',
     none: (no) => `There is no certificate with the number ${no}. Check it and try again.`,
     busy: 'Too many wrong numbers. Wait ten minutes and try again.',

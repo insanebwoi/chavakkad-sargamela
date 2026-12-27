@@ -14,7 +14,14 @@ const split = (line) => line.split('|').map((x) => x.trim());
 
 /** ["Thiruvatra | തിരുവത്ര"] → [{ en, ml }] */
 export const madrasaList = (lines = []) => lines.map(split).map(([en, ml]) => ({ en, ml: ml || en }));
-const find = (name, lines) => madrasaList(lines).find((m) => fold(m.en) === fold(name) || fold(m.ml) === fold(name));
+const place = (name) => name.slice(name.lastIndexOf(',') + 1);
+/** By its full name, or by its place alone ("Thiruvatra" for "Salafiyya, Thiruvatra") when only one madrasa is there. */
+const find = (name, lines) => {
+  const list = madrasaList(lines);
+  const is = (part) => list.filter((m) => fold(name) && [m.en, m.ml].some((n) => fold(part(n)) === fold(name)));
+  const there = is(place);
+  return is((n) => n)[0] || (there.length === 1 ? there[0] : undefined);
+};
 export const madrasaName = (name, lang, lines) => find(name, lines)?.[lang === 'ml' ? 'ml' : 'en'] || name;
 /** However it was typed, a listed madrasa is always saved the same way. */
 export const listedName = (name, lines) => find(name, lines)?.en || name;

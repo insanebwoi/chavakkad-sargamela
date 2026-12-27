@@ -9,7 +9,8 @@ import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster, fitS
 
 const T = {
   ml: {
-    other: 'English', navCert: 'സർട്ടിഫിക്കറ്റ്', navPoster: 'പോസ്റ്റർ',
+    knm: 'കേരള നദ്‌വത്തുൽ മുജാഹിദീൻ', zone: 'ചാവക്കാട് സോണൽ കമ്മിറ്റി',
+    other: 'English', navCert: 'സർട്ടിഫിക്കറ്റ്', navResults: 'ഫലം', navFrame: 'ഫ്രെയിം', navPoster: 'പോസ്റ്റർ',
     h1: 'വിജയിയുടെ വിവരങ്ങൾ', h2: 'ഫോട്ടോ ചേർക്കുക', h3: 'പോസ്റ്റർ തയ്യാർ',
     result: 'ഫലം', item: 'മത്സര ഇനം', name: 'പേര്', madrasa: 'മദ്റസ', choose: 'മദ്റസ തിരഞ്ഞെടുക്കുക', next: 'അടുത്തത്: ഫോട്ടോ',
     eItem: 'മത്സര ഇനം തിരഞ്ഞെടുക്കുക.', eName: 'വിജയിയുടെ പേര് എഴുതുക.', eMadrasa: 'മദ്റസ തിരഞ്ഞെടുക്കുക.',
@@ -26,7 +27,8 @@ const T = {
     notFound: 'ഈ നമ്പറിൽ സർട്ടിഫിക്കറ്റ് കണ്ടെത്താനായില്ല. വിവരങ്ങൾ താഴെ ചേർക്കാം.', down: 'പേജ് തുറക്കാനായില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കുക.',
   },
   en: {
-    other: 'മലയാളം', navCert: 'Certificate', navPoster: 'Poster',
+    knm: 'Kerala Nadvathul Mujahideen', zone: 'Chavakkad Zonal Committee',
+    other: 'മലയാളം', navCert: 'Certificate', navResults: 'Results', navFrame: 'Frame', navPoster: 'Poster',
     h1: 'Winner details', h2: 'Add a photo', h3: 'Your poster is ready',
     result: 'Result', item: 'Item', name: 'Name', madrasa: 'Madrasa', choose: 'Choose the madrasa', next: 'Next: photo',
     eItem: 'Choose the item.', eName: 'Type the winner’s name.', eMadrasa: 'Choose the madrasa.',

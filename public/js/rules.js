@@ -49,6 +49,7 @@ export function settingsChange(b) {
     if (next.date && !(/^\d{4}-\d\d-\d\d$/.test(next.date) && !isNaN(new Date(next.date)))) throw new Refused('That date is not right.');
   }
   if ('venue' in b) next.venue = String(b.venue ?? '').split('\n').map((l) => clean(l, 24)).filter(Boolean).slice(0, 2).join('\n');
+  if ('frame' in b) next.frame = b.frame === true; // the photo frame on the website
   if ('lang' in b) next.lang = b.lang === 'ml' ? 'ml' : 'en';
   if ('madrasas' in b) {
     if (!Array.isArray(b.madrasas)) throw new Refused('The madrasas must be a list.');
@@ -60,4 +61,26 @@ export function settingsChange(b) {
     next[k] = b[k];
   }
   return next;
+}
+
+/* ── results: for each item, what the public may see. { show, showPhoto, photo: the version of its event photo, or '' } ── */
+/** A change to one item: { item, show?, showPhoto?, photo?: { v, data } or null to remove it }, tidied. */
+export function resultChange(b) {
+  const next = { item: clean(b?.item, 2) };
+  if (!ITEMS.has(next.item)) throw new Refused('Choose the item from the list.');
+  for (const k of ['show', 'showPhoto']) if (k in b) next[k] = b[k] === true;
+  if ('photo' in b) {
+    const p = b.photo;
+    if (p !== null && !(/^[a-z0-9]{6,20}$/.test(p?.v) && typeof p.data === 'string' && p.data.length < 900_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.data))) throw new Refused('That photo could not be used. Try another one.');
+    next.photo = p && { v: p.v, data: p.data };
+  }
+  return next;
+}
+/** How an item stands after a change. A new photo is never public until someone allows that photo. */
+export function resultAfter(was, { item, photo, ...ticks }) {
+  const now = { show: false, showPhoto: false, photo: '', ...was };
+  if (photo !== undefined) Object.assign(now, { photo: photo?.v || '', showPhoto: false });
+  Object.assign(now, ticks);
+  if (!now.photo) now.showPhoto = false;
+  return now;
 }

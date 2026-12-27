@@ -9,6 +9,8 @@
 @font-face { font-family: "Anek SC"; src: url("/assets/fonts/anek-sc-latin.woff2") format("woff2"); font-weight: 100 800; font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-200B, U+2010-206F; }
 @font-face { font-family: "Dhikk"; src: url("/assets/fonts/dhikk-extrablack.woff2") format("woff2"); font-weight: 900; font-display: swap; } /* names, items and places on the posters; FKL Dhikk ExtraBlack: check its licence before the site goes online */
+@font-face { font-family: "Montserrat"; src: url("/assets/fonts/montserrat-medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Montserrat"; src: url("/assets/fonts/montserrat-extrabold.woff2") format("woff2"); font-weight: 800; font-display: swap; } /* the bottom of the public pages, English only */
 
 :root {
   --ink: #231f20;

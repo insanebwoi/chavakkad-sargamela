@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>ഫോട്ടോ ഫ്രെയിം · മദ്റസ സർഗ്ഗമേള · KNM ചാവക്കാട് കോംപ്ലക്സ്</title>
+  <meta name="description" content="Put your photo in the Madrasa Sargamela frame, KNM Chavakkad Complex.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/public.css">
+</head>
+<body>
+  <div class="tiles" aria-hidden="true"></div>
+  <main>
+    <div class="inner">
+      <div class="bar">
+        <img class="logos" src="/assets/img/logos.webp" width="900" height="150" alt="KNM വിദ്യാഭ്യാസ ബോർഡ്, മദ്റസ സർഗ്ഗമേള, MSM ബാലവേദി">
+        <button class="lang" id="lang" type="button">English</button>
+      </div>
+      <p class="complex">KNM ചാവക്കാട് കോംപ്ലക്സ്</p>
+      <img class="title" src="/assets/img/title.webp" width="1100" height="281" alt="മദ്റസ സർഗ്ഗമേള">
+      <nav class="switch"><a href="/" data-t="navCert">സർട്ടിഫിക്കറ്റ്</a><a href="/results" data-t="navResults">ഫലം</a><a href="/frame" id="nav-frame" aria-current="page" data-t="navFrame" hidden>ഫ്രെയിം</a><a href="/poster" data-t="navPoster">പോസ്റ്റർ</a></nav>
+
+      <section id="maker" hidden>
+        <h1 data-t="heading">സർഗ്ഗമേള ഫോട്ടോ ഫ്രെയിം</h1>
+        <div class="framed">
+          <canvas id="frame"></canvas>
+          <div>
+            <button class="btn primary" type="button" id="pick">ഫോട്ടോ ചേർക്കുക</button>
+            <input id="file" type="file" accept="image/*" hidden>
+            <div id="tools" hidden>
+              <p class="hint" data-t="hint">ഫോട്ടോ വലിച്ച് നീക്കാം. വലുപ്പം താഴെ മാറ്റാം.</p>
+              <div class="zoom"><button class="btn" type="button" id="less" aria-label="−">−</button><input id="zoom" type="range" min="1" max="4" step="0.01"><button class="btn" type="button" id="more" aria-label="+">+</button></div>
+              <div class="dl"><button class="btn" type="button" id="turn" data-t="turn">തിരിക്കുക</button><button class="btn" type="button" id="fit" data-t="fit">ആദ്യത്തെ പോലെ</button></div>
+            </div>
+            <div class="field"><label for="name" data-t="name">പേര്</label><input id="name" maxlength="40" autocomplete="name"></div>
+            <div class="dl" id="out" hidden><button class="btn primary" type="button" id="share" data-t="share">വാട്സ്ആപ്പിൽ അയക്കുക</button><button class="btn" type="button" id="download" data-t="download">ഡൗൺലോഡ്</button></div>
+            <p class="hint" data-t="privacy">ഫോട്ടോ ഈ ഫോണിൽ തന്നെ നിൽക്കും. എവിടേക്കും അപ്‌ലോഡ് ചെയ്യുന്നില്ല.</p>
+          </div>
+        </div>
+      </section>
+      <p class="status" id="page-status" role="status"></p>
+    </div>
+    <footer>
+      <div class="knm">
+        <p class="org"><svg viewBox="0 -2 223 104" role="img" aria-label="KNM"><use href="/assets/img/initials.svg#knm"/></svg> <span data-t="knm">കേരള നദ്‌വത്തുൽ മുജാഹിദീൻ</span></p>
+        <p class="zone" data-t="zone">ചാവക്കാട് സോണൽ കമ്മിറ്റി</p>
+      </div>
+      <ul class="wings">
+        <li><svg viewBox="0 -2 188 104" role="img" aria-label="ISM"><use href="/assets/img/initials.svg#ism"/></svg></li>
+        <li><svg viewBox="0 -2 242 104" role="img" aria-label="MSM"><use href="/assets/img/initials.svg#msm"/></svg></li>
+        <li><svg viewBox="0 -2 247 104" role="img" aria-label="MGM"><use href="/assets/img/initials.svg#mgm"/></svg></li>
+        <li><svg viewBox="0 -2 452 104" role="img" aria-label="MGM SW"><use href="/assets/img/initials.svg#mgm-sw"/></svg></li>
+      </ul>
+      <p class="made">© 2026 · Developed by <a href="https://delogen.com">Delogen</a></p>
+    </footer>
+  </main>
+  <script type="module" src="/js/frame.js"></script>
+</body>
+</html>

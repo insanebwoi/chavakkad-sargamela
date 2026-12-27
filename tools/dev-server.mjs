@@ -14,6 +14,7 @@ const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8'
 const api = {
   '/api/certificates': await import('../api/certificates.js'),
   '/api/settings': await import('../api/settings.js'),
+  '/api/results': await import('../api/results.js'),
 };
 
 http

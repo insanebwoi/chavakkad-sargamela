@@ -6,8 +6,9 @@ import { certLink, paint, prepare, TOP, toPdf, save, safeName, positionText, ite
 import { readList } from './import-list.js';
 import { fold, listedName, madrasaList } from './madrasas.js';
 import { postersTab } from './admin-posters.js';
+import { resultsTab } from './admin-results.js';
 import { inkOnly } from './ink.js';
-import { PICTURES, newNumber, person, settingsChange } from './rules.js';
+import { PICTURES, newNumber, person, resultChange, settingsChange } from './rules.js';
 import * as offline from './offline.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,10 +20,11 @@ const store = {
   set: (k, v) => { try { v === null ? localStorage.removeItem('sg-admin:' + k) : localStorage.setItem('sg-admin:' + k, JSON.stringify(v)); } catch {} },
 };
 
-const TABS = ['add', 'reg', 'prt', 'pos', 'set'];
+const TABS = ['add', 'reg', 'prt', 'res', 'pos', 'set'];
 let pass = '';
 let saved = [];
 let settings = null;
+let results = {}; // item → { show, showPhoto, photo }
 let design = null;
 let tab = 'add';
 let item = '';
@@ -126,10 +128,12 @@ async function refresh(all) {
   waiting = now.waiting;
   const moreRecords = JSON.stringify(now.records) !== JSON.stringify(saved);
   const newSettings = JSON.stringify(now.settings) !== JSON.stringify(settings);
+  const newResults = JSON.stringify(now.results) !== JSON.stringify(results);
   saved = now.records;
+  results = now.results;
   for (const no of selected) if (!saved.some((r) => r.no === no)) selected.delete(no);
   if (newSettings || all) await useSettings(now.settings, all);
-  return moreRecords || newSettings;
+  return moreRecords || newSettings || newResults;
 }
 let trouble = null; // why the last try to send failed
 let offlineReady = false;
@@ -237,8 +241,10 @@ const drafted = () => draft.flatMap((d) => namesOf(d).map((name) => ({ name, ite
 const picked = () => saved.filter((r) => selected.has(r.no));
 let previewed = [];
 function draw() {
-  $('sheet').hidden = $('stepper').hidden = tab === 'pos';
-  $('poster-sheet').hidden = tab !== 'pos';
+  $('sheet').hidden = $('stepper').hidden = ['pos', 'res'].includes(tab);
+  $('poster-sheet').hidden = !$('sheet').hidden;
+  $('res-acts').hidden = tab !== 'res';
+  if (tab === 'res') return publicResults.render();
   if (tab === 'pos') return posters.render();
   const printing = tab === 'prt';
   if (printing) {
@@ -759,7 +765,9 @@ for (const id of ['s-save', 's-save2', 's-save3'])
 job('backup', async () => {
   const { site, ...rest } = settings;
   const day = new Date().toLocaleDateString('en-CA');
-  save(new Blob([JSON.stringify({ sargamela: 1, day, records: saved, settings: rest })], { type: 'application/json' }), `Sargamela backup ${day}.json`);
+  const shown = {};
+  for (const [item, r] of Object.entries(results)) shown[item] = { ...r, photo: r.photo ? { v: r.photo, data: await offline.photoOf(api, item, r.photo) } : null };
+  save(new Blob([JSON.stringify({ sargamela: 1, day, records: saved, settings: rest, results: shown })], { type: 'application/json' }), `Sargamela backup ${day}.json`);
   toast(`Downloaded ${many(saved.length, 'certificate')} and the settings.`);
 });
 $('restore').addEventListener('click', () => $('restore-file').click());
@@ -778,14 +786,16 @@ $('restore-file').addEventListener('change', async () => {
     for (const k of Object.keys(set)) if (JSON.stringify(set[k]) === JSON.stringify(settings[k] ?? null)) delete set[k];
     const pics = PICTURES.some((k) => k in set);
     const also = Object.keys(set).length > 0 && confirm(`Also use the settings${pics ? ', signatures and seal' : ''} from the backup? They replace the ones here.`);
-    if (!fresh.length && !also) return toast('Everything in this backup is already here.');
+    const shown = Object.entries(b.results || {}).map(([item, r]) => resultChange({ ...r, item })).filter((r) => JSON.stringify([r.show, r.showPhoto, r.photo?.v || '']) !== JSON.stringify([!!results[r.item]?.show, !!results[r.item]?.showPhoto, results[r.item]?.photo || '']));
+    const open = shown.length > 0 && confirm(`Also use the Results from the backup, with the event photos? ${many(shown.filter((r) => r.show || r.showPhoto).length, 'item')} will be public here.`);
+    if (!fresh.length && !also && !open) return toast('Everything in this backup is already here.');
     // each picture goes by itself, so that no message is too large
     const sets = !also ? [] : [Object.fromEntries(Object.entries(set).filter(([k]) => !PICTURES.includes(k))), ...PICTURES.filter((k) => k in set).map((k) => ({ [k]: set[k] }))].filter((x) => Object.keys(x).length);
-    await keepChange(...inParts(fresh), ...sets.map((x) => ({ set: x })));
+    await keepChange(...inParts(fresh), ...sets.map((x) => ({ set: x })), ...(open ? shown.map((r) => ({ result: r })) : []));
     if (also) await useSettings(settings, true);
     renderRegister();
     draw();
-    toast(`Added ${many(fresh.length, 'certificate')}${also ? ' and the settings' : ''}.`);
+    toast(`Added ${many(fresh.length, 'certificate')}${also ? ', the settings' : ''}${open ? ', the results' : ''}.`);
   } catch (e) {
     toast(e instanceof SyntaxError ? 'That is not a Sargamela backup file.' : e.message, true);
   }
@@ -797,6 +807,22 @@ for (const id of ['dx', 'dy']) $(id).addEventListener('input', keepShift);
 $('zero').addEventListener('click', () => (($('dx').value = $('dy').value = 0), keepShift()));
 
 const posters = postersTab({ $, esc, toast, copy, records: () => saved, info: () => settings, toSettings: () => (show('set'), $('s-date').scrollIntoView({ block: 'center' })) });
+
+const publicResults = resultsTab({
+  $, esc, toast,
+  records: () => saved,
+  info: () => settings,
+  results: () => results,
+  photoOf: (item, v) => offline.photoOf(api, item, v),
+  keep: async (...changes) => {
+    if (!changes.length) return;
+    await offline.change(...changes.map((c) => ({ result: resultChange(c) })));
+    await refresh();
+    publicResults.render();
+    sync();
+  },
+  keepFrame: (frame) => keepChange({ set: settingsChange({ frame }) }),
+});
 
 /* ── start ── */
 const remembered = store.get('pass');

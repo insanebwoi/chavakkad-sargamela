@@ -3,10 +3,12 @@
 // queue is sent, in order, and the copy brought up to date.
 //
 // A change is one of
-//   { add: [certificate, …] }   { edit: certificate }   { del: number }   { set: { some settings } }
+//   { add: [certificate, …] }   { edit: certificate }   { del: number }   { set: { some settings } }   { result: one item's change }
 // Certificates get their number here, and an `id`, so that sending one twice (the answer got lost) still makes only one.
 
-/* ── the store (IndexedDB): 'kept' has 'copy' and 'lock', 'queue' the changes ── */
+import { resultAfter } from './rules.js';
+
+/* ── the store (IndexedDB): 'kept' has 'copy', 'lock' and 'photo:<item>', 'queue' the changes ── */
 let db;
 const open = () =>
   (db ||= new Promise((ok, no) => {
@@ -25,7 +27,7 @@ async function tx(mode, fn) {
   });
 }
 
-function apply({ records, settings }, change) {
+function apply({ records, settings, results = {} }, change) {
   if (change.add) {
     const have = new Set(records.map((r) => r.no));
     records = [...records, ...change.add.filter((r) => !have.has(r.no))];
@@ -33,16 +35,33 @@ function apply({ records, settings }, change) {
   if (change.edit) records = records.map((r) => (r.no === change.edit.no ? { ...r, ...change.edit } : r));
   if (change.del) records = records.filter((r) => r.no !== change.del);
   if (change.set) settings = { ...settings, ...change.set };
-  return { records, settings };
+  if (change.result) results = { ...results, [change.result.item]: resultAfter(results[change.result.item], change.result) };
+  return { records, settings, results };
 }
 const size = (c) => c.add?.length || 1;
-/** → { records, settings, waiting: how many changes are not sent yet }, or null if this browser has no copy. */
+/** → { records, settings, results, waiting: how many changes are not sent yet }, or null if this browser has no copy. */
 export async function read() {
   const [copy, queue] = await tx('readonly', (k, q) => [k.get('copy'), q.getAll()]);
-  return copy ? { ...queue.reduce(apply, copy), waiting: queue.reduce((n, c) => n + size(c), 0) } : null;
+  return copy ? { results: {}, ...queue.reduce(apply, copy), waiting: queue.reduce((n, c) => n + size(c), 0) } : null;
 }
 /** Keeps changes on this device. It has them for good once this returns. */
-export const change = (...changes) => tx('readwrite', (_, q) => void changes.forEach((c) => q.add(c)));
+export const change = (...changes) =>
+  tx('readwrite', (k, q) => {
+    for (const c of changes) {
+      q.add(c);
+      const { item, photo } = c.result || {};
+      if (photo) k.put(photo, 'photo:' + item);
+      else if (photo === null) k.delete('photo:' + item);
+    }
+  });
+/** The event photo of an item, as a data URL: from this device, or else from the server and then kept here. */
+export async function photoOf(api, item, v) {
+  const had = await tx('readonly', (k) => k.get('photo:' + item));
+  if (had?.v === v) return had.data;
+  const { photo } = await api('results?photo=' + item);
+  await tx('readwrite', (k) => void k.put(photo, 'photo:' + item));
+  return photo.data;
+}
 
 /* ── sending ── */
 /** True for trouble that passes by itself or with the right passcode; the change then stays in the queue. */
@@ -70,9 +89,10 @@ export const send = (api, { fresh = false } = {}) =>
           done = { add: records };
         } else if (c.edit) done = { edit: (await api('certificates', 'PUT', c.edit)).record };
         else if (c.del) await api('certificates', 'DELETE', { no: c.del });
-        else done = { set: await api('settings', 'PUT', c.set) };
+        else if (c.set) done = { set: await api('settings', 'PUT', c.set) };
+        else await api('results', 'PUT', c.result);
       } catch (e) {
-        if (e.status !== 404 || c.add || c.set) {
+        if (e.status !== 404 || c.add || c.set || c.result) {
           if (!passes(e)) e.stuck = true;
           throw e;
         }
@@ -97,8 +117,8 @@ export const send = (api, { fresh = false } = {}) =>
       });
     }
     if (fresh) {
-      const [{ records }, settings] = await Promise.all([api('certificates'), api('settings')]);
-      await tx('readwrite', (k) => k.put({ records, settings }, 'copy'));
+      const [{ records }, settings, { results }] = await Promise.all([api('certificates'), api('settings'), api('results')]);
+      await tx('readwrite', (k) => k.put({ records, settings, results }, 'copy'));
     }
     return news;
   });

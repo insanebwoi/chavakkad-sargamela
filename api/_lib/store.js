@@ -7,8 +7,10 @@
 // Keys
 //   sg:no:<number>   one certificate as JSON { no, name, item, position, grade, madrasa, createdAt, batch, id }
 //   sg:index         sorted set of every number, scored by when it was made
-//   sg:settings      JSON { complex, footer, lang, date, venue, madrasas }
+//   sg:settings      JSON { complex, footer, lang, date, venue, frame, madrasas }
 //   sg:img           hash: sig1 | sig2 | seal → picture as a PNG data URL
+//   sg:results       hash: item → JSON { show, showPhoto, photo }: what the public may see of it
+//   sg:photo:<item>  its event photo as JSON { v, data: a JPEG data URL }
 //   sg:try:<what>:<ip>  wrong tries, forgotten after ten minutes
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -187,8 +189,9 @@ export const DEFAULTS = {
   footer: 'Chavakkad Madrasa Complex',
   lang: 'en',
   date: '', // YYYY-MM-DD, on the posters
+  frame: false, // whether the public photo frame is open
   venue: '', // one or two short lines, on the posters
-  madrasas: ['Thirunallur | തിരുനല്ലൂർ', 'Thiruvatra | തിരുവത്ര', 'Chettuva | ചേറ്റുവ', 'Anjangadi | അഞ്ചങ്ങാടി'],
+  madrasas: ['Al-Furqan Salafi Madrasa, Thirunallur | അൽ ഫുർഖാൻ സലഫി മദ്റസ, തിരുനല്ലൂർ', 'Salafiyya, Thiruvatra | സലഫിയ്യ, തിരുവത്ര', 'Chettuva | ചേറ്റുവ', 'Al-Madrasathul Islahiya, Anjangadi | അൽ മദ്റസത്തുൽ ഇസ്ലാഹിയ, അഞ്ചങ്ങാടി'],
 };
 // The website's lasting address, for the links to certificates: Vercel gives the main domain even when the admin
 // panel is opened on a temporary one. Empty on your own computer, and then the page uses the address it is open on.

@@ -1,7 +1,7 @@
 // /api/settings — everything that is the same on every certificate and poster.
 //   GET ?public   what the poster page needs: names, date, venue, madrasas; never the signatures, their names or the seal (public)
 //   GET           everything                                                                        (passcode)
-//   PUT           any of { complex, name1, name2, footer, lang, date, venue, madrasas, sig1, sig2, seal } (passcode)
+//   PUT           any of { complex, name1, name2, footer, lang, date, venue, frame, madrasas, sig1, sig2, seal } (passcode)
 //                 a picture is a PNG data URL, or null to remove it
 import { redis, json, handle, checkPasscode, readSettings } from './_lib/store.js';
 import { PICTURES, settingsChange } from '../public/js/rules.js';

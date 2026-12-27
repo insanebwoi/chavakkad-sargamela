@@ -118,7 +118,7 @@ function write(out, r, design, mode, k) {
   }
   out.push(...row([[r.name, 700]], { center: MID, base: 338, size: 42, min: 15, max: 520, color: [29, 71, 146] }, k));
   const [, position, category, item, madrasa] = values(r, design);
-  const said = (v, word, known) => (known.test(v) ? v : `${v} ${word}`); // no "Madrasa Madrasa" when the name already has it
+  const said = (v, word, known) => (known.test(v) ? v : v.replace(/,|$/, ` ${word}$&`)); // before the place; no "Madrasa Madrasa" when the name already has it
   // in the preview some details may still be missing, so the words that join them appear only when they are needed
   const both = position && item;
   const what = lang === 'ml' ? [[both ? item + ',' : item, 600], [position, 600]] : [[position, 600], [both && 'in', 500], [item, 600]];

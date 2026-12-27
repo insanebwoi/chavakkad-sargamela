@@ -9,6 +9,7 @@ process.env.SG_DATA = path.join(os.tmpdir(), `sg-test-${process.pid}.json`);
 process.env.ADMIN_PASSCODE = 'test-pass';
 const certs = await import('../api/certificates.js');
 const sets = await import('../api/settings.js');
+const res = await import('../api/results.js');
 const { listedName, madrasaName } = await import('../public/js/madrasas.js');
 const { readList } = await import('../public/js/import-list.js');
 
@@ -38,7 +39,7 @@ test('save, look up, correct and delete a certificate', async () => {
   assert.equal((await call(certs, 'PUT', { body: { ...winner, no: records[0].no } }))[0], 404);
 });
 test('nothing but looking up a number works without the passcode', async () => {
-  for (const [m, method] of [[certs, 'GET'], [certs, 'POST'], [certs, 'PUT'], [certs, 'DELETE'], [sets, 'GET'], [sets, 'PUT']])
+  for (const [m, method] of [[certs, 'GET'], [certs, 'POST'], [certs, 'PUT'], [certs, 'DELETE'], [sets, 'GET'], [sets, 'PUT'], [res, 'GET'], [res, 'PUT']])
     assert.equal((await call(m, method, { pass: 'no', ip: '2.2.2.2', body: method === 'GET' ? undefined : {} }))[0], 401, method);
 });
 test('guessing is slowed down, for that visitor only', async () => {
@@ -76,12 +77,46 @@ test('links use the lasting address, which is never saved', async () => {
   delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
   assert.equal((await call(sets, 'GET', {}))[1].site, '');
 });
+test('results are public only for the items that are allowed, and without certificate numbers', async () => {
+  const seen = async (q = '') => (await call(res, 'GET', { q: '?public' + q, pass: '' }))[1].results;
+  const put = async (body) => (await call(res, 'PUT', { body }))[1];
+  await call(certs, 'POST', { body: { people: [{ ...winner, item: '08', name: 'Third', position: '3' }, { ...winner, item: '08', name: 'Graded', position: '' }, { ...winner, item: '09', name: 'Hidden' }] } });
+  assert.deepEqual(await seen(), []);
+  await put({ item: '08', show: true });
+  assert.deepEqual(await seen(), [{ item: '08', winners: [{ name: 'Third', position: '3', grade: 'A', madrasa: 'Test Madrasa' }], photo: '' }]);
+  await put({ item: '08', show: false });
+  assert.deepEqual(await seen(), []);
+  assert.equal((await call(res, 'PUT', { body: { item: '99', show: true } }))[0], 400);
+});
+test('an event photo is public only after that photo is allowed', async () => {
+  const photo = { v: 'abc123', data: 'data:image/jpeg;base64,/9j/AAAA' };
+  const get = () => res.GET(new Request('http://x/api/results?public&photo=10'));
+  const put = async (body) => (await call(res, 'PUT', { body: { item: '10', ...body } }))[1];
+  await call(certs, 'POST', { body: { people: [{ ...winner, item: '10' }] } });
+  assert.equal((await put({ showPhoto: true })).showPhoto, false); // nothing to show yet
+  assert.deepEqual(await put({ photo }), { item: '10', show: false, showPhoto: false, photo: 'abc123' });
+  assert.equal((await get()).status, 404);
+  assert.deepEqual((await call(res, 'GET', { q: '?photo=10' }))[1].photo, photo);
+  assert.equal((await call(res, 'GET', { q: '?photo=10', pass: 'no', ip: '7.7.7.7' }))[0], 401);
+  await put({ showPhoto: true });
+  assert.equal((await get()).status, 404); // the result itself is not public
+  await put({ show: true });
+  const ok = await get();
+  assert.deepEqual([ok.status, ok.headers.get('content-type')], [200, 'image/jpeg']);
+  assert.equal((await put({ photo: { ...photo, v: 'def456' } })).showPhoto, false); // a new photo has to be allowed again
+  assert.equal((await get()).status, 404);
+  assert.equal((await put({ photo: null })).photo, '');
+  assert.equal((await call(res, 'GET', { q: '?photo=10' }))[0], 404);
+  for (const bad of [{ v: 'abc123', data: 'data:image/svg+xml;base64,AAAA' }, { v: '../x', data: photo.data }, 'x']) assert.equal((await call(res, 'PUT', { body: { item: '10', photo: bad } }))[0], 400);
+});
 test('madrasa names in either script are the same madrasa', () => {
   const list = ['Thiruvatra | തിരുവത്ര', 'Plain'];
   assert.equal(listedName(' thiruvatra', list), 'Thiruvatra');
   assert.equal(listedName('തിരുവത്ര', list), 'Thiruvatra');
   assert.equal(madrasaName('Thiruvatra', 'ml', list), 'തിരുവത്ര');
   assert.equal(madrasaName('Plain', 'ml', list), 'Plain');
+  const full = ['Salafiyya, Thiruvatra | സലഫിയ്യ, തിരുവത്ര', 'One, Same', 'Two, Same'];
+  assert.deepEqual([listedName('thiruvatra', full), listedName('തിരുവത്ര', full), listedName('Same', full)], ['Salafiyya, Thiruvatra', 'Salafiyya, Thiruvatra', 'Same']);
   assert.equal(madrasaName('Elsewhere', 'ml', list), 'Elsewhere');
 });
 test('lists pasted from Excel', () => {

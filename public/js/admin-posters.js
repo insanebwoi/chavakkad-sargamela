@@ -1,8 +1,7 @@
 // The Posters tab: a results poster for one item, filled in from the saved certificates.
 import { SARGAMELA } from './events.js';
 import { itemName, categoryName, save, safeName } from './cert-render.js';
-import { madrasaName } from './madrasas.js';
-import { paintResults, toJpeg, avatarFor, isGroup, drawFrame, toneOfPlace, withMadrasa, FRAME, MOST, caption, mark } from './poster-render.js';
+import { paintResults, toJpeg, avatarFor, drawFrame, entriesOf, toneOfPlace, FRAME, MOST, caption, mark } from './poster-render.js';
 import { openPhoto, removeBackground, loadEngine, photoWindow, sharePoster, fitShot, turnShot, showCut } from './photo.js';
 
 export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
@@ -12,21 +11,7 @@ export function postersTab({ $, esc, toast, copy, records, info, toSettings }) {
   const shots = new Map(); // entry key → photo
   const off = new Set(); // entries the person unticked
 
-  /** Winners with a position, in order. A group's children from one madrasa are one entry: the team. */
-  function entries() {
-    const out = new Map();
-    for (const r of records()) {
-      if (r.item !== item || !r.position) continue;
-      const key = isGroup(item) ? `${item}|${r.position}|${r.madrasa}` : r.no;
-      const e = out.get(key) || { key, position: r.position, madrasa: withMadrasa(madrasaName(r.madrasa, 'ml', info().madrasas)), names: [] };
-      e.names.push(r.name);
-      out.set(key, e);
-    }
-    return [...out.values()].sort((a, b) => a.position - b.position).map((e) => {
-      const team = isGroup(item) && e.names.length > 1;
-      return { ...e, big: team ? e.madrasa : e.names[0], small: team ? (e.names.length <= 3 ? e.names.join(', ') : '') : e.madrasa, shot: shots.get(e.key) || null };
-    });
-  }
+  const entries = () => entriesOf(records(), item, info().madrasas).map((e) => ({ ...e, shot: shots.get(e.key) || null }));
   const chosen = () => entries().filter((e) => !off.has(e.key)).slice(0, MOST);
 
   function render() {

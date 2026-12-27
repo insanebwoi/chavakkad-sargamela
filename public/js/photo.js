@@ -1,6 +1,6 @@
 // Winners' photos for the posters: opening, removing the background and positioning.
-// Everything happens on the person's own device; a photo is never uploaded.
-import { FRAME, clampShot, drawFrame } from './poster-render.js';
+// Everything happens on the person's own device. Only an event photo that the team adds in Admin → Results is saved online.
+import { FRAME, clampShot, cover, drawFrame } from './poster-render.js';
 
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 
@@ -16,29 +16,29 @@ async function decode(file) {
     return open(await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 }));
   }
 }
-/** A chosen file → a photo ready to place. Throws an Error with code 'notImage' or 'badImage'. */
-export async function openPhoto(file) {
+/** A chosen file → a photo ready to place in the frame, at most `most` pixels long. Throws an Error with code 'notImage' or 'badImage'. */
+export async function openPhoto(file, frame = FRAME, most = 1600) {
   const fail = (code) => Object.assign(new Error(code === 'notImage' ? 'That is not a photo. Choose a JPG or PNG.' : 'That photo could not be opened. Choose another one.'), { code });
   if (file.type && !file.type.startsWith('image/') && !HEIC.test(file.name)) throw fail('notImage');
   const src = await decode(file).catch(() => {
     throw fail('badImage');
   });
-  const k = Math.min(1, 1600 / Math.max(src.width, src.height));
+  const k = Math.min(1, most / Math.max(src.width, src.height));
   const photo = sheet(src.width * k, src.height * k);
   const c = photo.getContext('2d');
   c.imageSmoothingQuality = 'high';
   c.drawImage(src, 0, 0, photo.width, photo.height);
   src.close?.();
   // faces sit in the upper part of a portrait, so it starts a little above the centre
-  const spare = photo.height * Math.max(FRAME.w / photo.width, FRAME.h / photo.height) - FRAME.h;
-  return { photo, cut: undefined, useCut: false, zoom: 1, ox: 0, oy: Math.max(0, spare / 2) * 0.35, moved: false };
+  const spare = photo.height * Math.max(frame.w / photo.width, frame.h / photo.height) - frame.h;
+  return { photo, frame, cut: undefined, useCut: false, zoom: 1, ox: 0, oy: Math.max(0, spare / 2) * 0.35, moved: false };
 }
 
 /** Places the photo by the person found in it: a whole photo fills the frame with the head in view, a cut-out stands in it. */
 export function fitShot(shot) {
   Object.assign(shot, { zoom: 1, ox: 0, oy: 0, moved: false });
-  const { person, photo } = shot;
-  const base = Math.max(FRAME.w / photo.width, FRAME.h / photo.height);
+  const { person, photo, frame: FRAME } = shot;
+  const base = cover(shot);
   const HEAD = 100; // where the top of the head goes, in the frame
   if (person && shot.cut && shot.useCut) {
     const wide = (FRAME.w * 0.84) / ((person.right - person.left) * photo.width);
@@ -155,18 +155,18 @@ export async function removeBackground(shot) {
 
 /**
  * The photo window: drag to move, pinch, wheel or slider to zoom, arrow keys too.
- * get() → { shot, avatar, tone } says what to draw. Returns draw(), and draw.zoomBy(times) for buttons.
+ * get() → { shot, avatar, tone } says what to draw. `view` is what the canvas shows, when it is more than the photo. Returns draw(), and draw.zoomBy(times) for buttons.
  */
-export function photoWindow(canvas, slider, get) {
-  canvas.width = FRAME.w * 2;
-  canvas.height = FRAME.h * 2;
+export function photoWindow(canvas, slider, get, view = { ...FRAME, k: 2, paint: (c, { shot, avatar, tone }) => drawFrame(c, shot, avatar, tone) }) {
+  canvas.width = view.w * view.k;
+  canvas.height = view.h * view.k;
   const c = canvas.getContext('2d');
   const draw = () => {
-    const { shot, avatar, tone } = get();
-    c.setTransform(2, 0, 0, 2, 0, 0);
+    const { shot, ...look } = get();
+    c.setTransform(view.k, 0, 0, view.k, 0, 0);
     c.imageSmoothingQuality = 'high';
-    c.clearRect(0, 0, FRAME.w, FRAME.h);
-    drawFrame(c, shot, avatar, tone);
+    c.clearRect(0, 0, view.w, view.h);
+    view.paint(c, { shot, ...look });
     canvas.classList.toggle('movable', !!shot);
     canvas.tabIndex = shot ? 0 : -1;
     slider.min = shot?.useCut && shot.cut ? 0.6 : 1;
@@ -197,7 +197,7 @@ export function photoWindow(canvas, slider, get) {
   canvas.addEventListener('pointermove', (e) => {
     const p = pts.get(e.pointerId);
     if (!p) return;
-    const unit = FRAME.w / canvas.getBoundingClientRect().width;
+    const unit = view.w / canvas.getBoundingClientRect().width;
     const dx = (e.clientX - p[0]) * unit;
     const dy = (e.clientY - p[1]) * unit;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
