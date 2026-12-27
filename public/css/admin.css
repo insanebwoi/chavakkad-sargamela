@@ -55,6 +55,7 @@ th, td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom
 th { position: sticky; top: 0; z-index: 1; background: var(--cream); font-weight: 600; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 td small { display: block; color: var(--muted); font-size: 13.5px; }
+td.si { font-weight: 600; font-variant-numeric: tabular-nums; }
 td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--blue); }
 #rows tr { cursor: pointer; }
@@ -186,7 +187,8 @@ dialog h2 { margin: 0 0 2px; font-size: 19px; font-weight: 600; }
   /* each certificate becomes a small block instead of a wide table row */
   #rows tr { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid var(--line); }
   #rows td { border: 0; padding: 2px 8px; grid-column: 2; }
-  #rows td:first-child { grid-column: 1; grid-row: 1 / span 4; padding: 4px 0 0 10px; }
+  #rows td:first-child { grid-column: 1; grid-row: 1 / span 5; padding: 4px 0 0 10px; }
+  #rows td.si::before { content: "SI No "; }
   .reg thead th:first-child { display: flex; align-items: center; gap: 10px; }
   .reg thead th:first-child::after { content: "Select all"; }
   .reg thead th:not(:first-child) { display: none; }

@@ -5,8 +5,9 @@
 // On your own computer: a file, .data/store.json, so nothing is lost between restarts.
 //
 // Keys
-//   sg:no:<number>   one certificate as JSON { no, name, item, position, grade, madrasa, createdAt, batch, id }
+//   sg:no:<number>   one certificate as JSON { no, name, item, position, grade, madrasa, createdAt, batch, id, si }
 //   sg:index         sorted set of every number, scored by when it was made
+//   sg:si            hash: SI number (1, 2, 3 …) → the certificate it was given to; kept when that one is deleted
 //   sg:settings      JSON { complex, footer, lang, date, venue, frame, madrasas }
 //   sg:img           hash: sig1 | sig2 | seal → picture as a PNG data URL
 //   sg:results       hash: item → JSON { show, showPhoto, photo }: what the public may see of it
@@ -87,8 +88,9 @@ function local(cmds) {
       case 'MGET':
         return [key, ...a].map((k) => db.str[k] ?? null);
       case 'DEL': {
-        const had = key in db.str;
+        const had = key in db.str || key in db.hash;
         delete db.str[key];
+        delete db.hash[key];
         changed = true;
         return had ? 1 : 0;
       }
@@ -110,10 +112,19 @@ function local(cmds) {
         changed = true;
         return a.length / 2;
       }
+      case 'HSETNX': {
+        const h = (db.hash[key] ||= {});
+        if (a[0] in h) return 0;
+        h[a[0]] = a[1];
+        changed = true;
+        return 1;
+      }
       case 'HDEL':
         for (const f of a) delete db.hash[key]?.[f];
         changed = true;
         return 1;
+      case 'HGET':
+        return db.hash[key]?.[a[0]] ?? null;
       case 'HGETALL':
         return Object.entries(db.hash[key] || {}).flat();
       default:

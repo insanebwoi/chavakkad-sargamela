@@ -5,6 +5,7 @@
 // A change is one of
 //   { add: [certificate, …] }   { edit: certificate }   { del: number }   { set: { some settings } }   { result: one item's change }
 // Certificates get their number here, and an `id`, so that sending one twice (the answer got lost) still makes only one.
+// The SI number (1, 2, 3 …) comes from the server, when the certificate is sent.
 
 import { resultAfter } from './rules.js';
 
@@ -86,6 +87,8 @@ export const send = (api, { fresh = false } = {}) =>
           const { records } = await api('certificates', 'POST', { people: c.add });
           records.forEach((r, i) => r.no !== c.add[i].no && moved.set(c.add[i].no, r.no));
           for (const [was, now] of moved) news.push(`The number ${was} was already taken. It is now ${now}.`);
+          const other = records.filter((r, i) => c.add[i].si && r.si !== c.add[i].si).length;
+          if (other) news.push(`${other} SI ${other === 1 ? 'number was' : 'numbers were'} already used here, so ${other === 1 ? 'it is' : 'they are'} different now.`);
           done = { add: records };
         } else if (c.edit) done = { edit: (await api('certificates', 'PUT', c.edit)).record };
         else if (c.del) await api('certificates', 'DELETE', { no: c.del });

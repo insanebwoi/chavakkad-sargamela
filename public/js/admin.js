@@ -234,7 +234,7 @@ for (const t of TABS) $('tab-' + t).addEventListener('click', () => show(t));
 $('notice-go').addEventListener('click', () => show('set'));
 
 /* ── preview ── */
-const SAMPLE = { name: 'Name of the student', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'KNM/SM/2026/0000' };
+const SAMPLE = { name: 'Name of the student', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'KNM/SM/2026/0000', si: 1 };
 /** A row of the form → one winner for each name written in it. */
 const namesOf = (row) => row.name.split('\n').map((n) => norm(n.replace(/^\s*\d+\s*[.)-]\s*/, ''))).filter(Boolean);
 const drafted = () => draft.flatMap((d) => namesOf(d).map((name) => ({ name, item, position: d.position, grade: d.grade, madrasa: listedName(norm(d.madrasa), settings?.madrasas) })));
@@ -256,7 +256,10 @@ function draw() {
       b.lastElementChild.textContent = set.length;
       b.setAttribute('aria-pressed', !!now.length && b.dataset.set === kind);
     }
+    const bare = picked().filter((r) => !r.si).length;
     $('prt-picked').textContent = selected.size ? `${many(selected.size, 'certificate')} selected` : 'No certificates selected';
+    $('prt-bare').hidden = !bare;
+    $('prt-bare').textContent = `${bare} of them ${bare === 1 ? 'has' : 'have'} no SI number yet. It comes when there is a connection.`;
     renderSections();
   }
   const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : printing ? inOrder(picked()) : [];
@@ -516,6 +519,7 @@ function renderRegister() {
     .map(
       (r) => `<tr data-no="${esc(r.no)}" class="${selected.has(r.no) ? 'sel' : ''}">
       <td><input type="checkbox"${selected.has(r.no) ? ' checked' : ''} aria-label="Select ${esc(r.name)}"></td>
+      <td class="si">${r.si || '–'}</td>
       <td>${esc(r.name)}<small>${esc(r.madrasa)}</small></td>
       <td>${esc(itemName(r.item))}<small>${esc(categoryName(r.item))}</small></td>
       <td>${esc(positionText(r))}</td>
@@ -629,8 +633,8 @@ job('csv', async () => {
   const rs = selected.size ? picked() : saved;
   // a leading = + - @ would be run as a formula by Excel
   const q = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const lines = rs.map((r) => [r.no, r.name, r.item, itemName(r.item), categoryName(r.item), { 1: 'First', 2: 'Second', 3: 'Third' }[r.position] || '', r.grade, r.madrasa, link(r)].map(q).join(','));
-  save(new Blob(['\uFEFF' + ['Certificate No,Name,Item Code,Item,Category,Position,Grade,Madrasa,Link', ...lines].join('\r\n')], { type: 'text/csv' }), `Sargamela certificates - ${rs.length}.csv`);
+  const lines = rs.map((r) => [r.si || '', r.no, r.name, r.item, itemName(r.item), categoryName(r.item), { 1: 'First', 2: 'Second', 3: 'Third' }[r.position] || '', r.grade, r.madrasa, link(r)].map(q).join(','));
+  save(new Blob(['\uFEFF' + ['SI No,Certificate No,Name,Item Code,Item,Category,Position,Grade,Madrasa,Link', ...lines].join('\r\n')], { type: 'text/csv' }), `Sargamela certificates - ${rs.length}.csv`);
 });
 
 /* ── printing ── */
@@ -717,7 +721,7 @@ job('download', async () => {
   save(await toPdf(rs, design, 'full', { onProgress: progress }), safeName(rs.length === 1 ? `Sargamela Certificate - ${rs[0].name}` : `Sargamela Certificates - ${rs.length}`) + '.pdf');
   toast(`Downloaded ${many(rs.length, 'certificate')}.`);
 });
-const TICKS = { lines: 'top-lines', number: 'top-number' };
+const TICKS = { lines: 'top-lines', si: 'top-si', number: 'top-number' };
 const top = { ...TOP, ...store.get('top') };
 for (const [what, id] of Object.entries(TICKS)) {
   $(id).checked = top[what];
@@ -819,6 +823,17 @@ for (const id of ['s-save', 's-save2', 's-save3'])
     toast('Settings saved.');
   });
 
+/* SI numbers: given once by the server; here all of them can be given again, in the order of printing */
+job('si-again', async () => {
+  if (!saved.length) return toast('There are no certificates yet.');
+  if (!confirm(`Give all ${many(saved.length, 'certificate')} a new SI number, 1 to ${saved.length}, section by section? Certificates you already printed will no longer match.`)) return;
+  await sync();
+  if (waiting) throw new Error('This needs a connection, so that every change is sent first. Try again when you are online.');
+  const { count } = await api('certificates', 'PUT', { order: inOrder(saved).map((r) => r.no) });
+  await sync(true);
+  toast(`${many(count, 'certificate')} numbered from 1.`);
+});
+
 /* a backup, also the way to take everything from this computer to the online site */
 job('backup', async () => {
   const { site, ...rest } = settings;
@@ -837,7 +852,7 @@ $('restore-file').addEventListener('change', async () => {
     const b = JSON.parse(await f.text());
     if (b?.sargamela !== 1 || !Array.isArray(b.records)) throw new SyntaxError();
     const have = new Set(saved.map((r) => r.no));
-    const fresh = b.records.filter((r) => !have.has(r.no)).map((r) => ({ no: String(r.no), ...person(r, `${r.name}: `), createdAt: r.createdAt, id: r.id || `backup ${r.no}` }));
+    const fresh = b.records.filter((r) => !have.has(r.no)).map((r) => ({ no: String(r.no), ...person(r, `${r.name}: `), createdAt: r.createdAt, id: r.id || `backup ${r.no}`, ...(r.si && { si: r.si }) }));
     const there = b.records.length - fresh.length;
     if (fresh.length && !confirm(`Add ${many(fresh.length, 'certificate')} from the backup?${there ? ` ${there} more ${there === 1 ? 'is' : 'are'} already here and will not change.` : ''}`)) return;
     const set = settingsChange(b.settings || {});

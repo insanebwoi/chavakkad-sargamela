@@ -90,7 +90,7 @@
         </div>
         <div class="scroll reg">
           <table>
-            <thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>Student</th><th>Item</th><th>Position</th><th>Number</th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>SI No</th><th>Student</th><th>Item</th><th>Position</th><th>Number</th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
           <p class="empty" id="empty"></p>
@@ -106,6 +106,7 @@
           <div class="res-head"><h3 id="secs-title">Sections</h3><span><button type="button" class="plain" id="secs-all">Select all</button><button type="button" class="plain" id="secs-none">Unselect all</button></span></div>
           <div id="prt-secs" role="group" aria-labelledby="secs-title"></div>
           <p class="line" id="prt-count"><b id="prt-picked"></b><button class="plain" type="button" id="prt-choose">Choose one by one</button></p>
+          <p class="help" id="prt-bare" hidden></p>
         </section>
         <section>
           <h2>What to print</h2>
@@ -138,6 +139,7 @@
             <div data-what="names">
               <h3>With the name</h3>
               <label class="tick"><input type="checkbox" id="top-lines" checked> Lines with the item, category and madrasa</label>
+              <label class="tick"><input type="checkbox" id="top-si" checked> SI number</label>
               <label class="tick"><input type="checkbox" id="top-number"> Certificate number</label>
             </div>
           </div>
@@ -206,6 +208,11 @@
           </div>
           <label class="field"><span>Name of the complex in English, at the bottom</span><input id="s-footer" maxlength="60"></label>
           <div class="save-row"><button class="btn primary" type="button" id="s-save2">Save settings</button></div>
+        </section>
+        <section>
+          <h2>SI numbers</h2>
+          <p class="help">Every certificate gets the next number when it is saved, and keeps it. Before you print, you can number all of them again: 1, 2, 3 … section by section, the same order as printing.</p>
+          <div class="save-row"><button class="btn" type="button" id="si-again">Number again from 1</button></div>
         </section>
         <section>
           <h2>Backup</h2>

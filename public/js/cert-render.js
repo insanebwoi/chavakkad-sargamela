@@ -81,7 +81,7 @@ const shared = new Map();
 const once = (key, make) => shared.get(key) || (shared.set(key, make()), shared.get(key));
 
 /** The top layer has the name and the place; the lines and the number are chosen in Print. A finished certificate has everything. */
-export const TOP = { lines: true, number: false };
+export const TOP = { lines: true, si: true, number: false };
 const carries = (what, design, mode) => mode !== 'print' || (design.top || TOP)[what];
 
 /* ── everything centred, the result in the yellow corner ── */
@@ -130,7 +130,8 @@ function write(out, r, design, mode, k) {
     out.push(...row(what, { center: MID, base: 378.5, size: 13.9 * native(item), max: 520 }, k));
     out.push(...row([[where, 500]], { center: MID, base: 401.5, size: 13.9 * native(where), max: 520 }, k));
   }
-  if (r.no && carries('number', design, mode)) out.push(...row([[`Certificate No: ${r.no}`, 600]], { center: MID, base: 521, size: 9, max: 400 }, k));
+  const numbers = [r.si && carries('si', design, mode) && `SI No: ${r.si}`, r.no && carries('number', design, mode) && `Certificate No: ${r.no}`].filter(Boolean);
+  if (numbers.length) out.push(...row([[numbers.join('   ·   '), 600]], { center: MID, base: 521, size: 9, max: 400 }, k));
   const red = [234, 76, 70];
   const [nth, x, sx] = NTH[r.position] || [];
   if (nth) {

@@ -180,6 +180,43 @@ test('a certificate number is understood however it is typed', async () => {
   for (let i = 0; i < 200; i++) assert.ok(isNumber(newNumber()));
 });
 
+test('SI numbers: one after the other, kept for good, and given again from 1 when asked', async () => {
+  const add = async (...people) => (await call(certs, 'POST', { body: { people: people.map((p) => ({ ...winner, ...p })) } }))[1].records;
+  const all = async () => (await call(certs, 'GET'))[1].records;
+  const start = Math.max(...(await all()).map((r) => r.si));
+  const [a, b] = await add({ name: 'A' }, { name: 'B' });
+  assert.deepEqual([a.si, b.si], [start + 1, start + 2]);
+  assert.equal((await call(certs, 'PUT', { body: { ...winner, no: a.no, name: 'A2', si: 999 } }))[1].record.si, a.si); // a correction keeps it
+  await call(certs, 'DELETE', { body: { no: b.no } });
+  const [c] = await add({ name: 'C' });
+  assert.equal(c.si, start + 3); // the number of a deleted one is not used again
+  const [d, e, f] = await add({ name: 'D', si: a.si }, { name: 'E', si: 500, no: 'KNM/SM/2026/7777', id: 'e' }, { name: 'F' }); // from a backup
+  assert.deepEqual([e.si, d.si, f.si], [500, 501, 502]);
+  assert.equal((await add({ name: 'E', si: 500, no: e.no, id: 'e' }))[0].si, 500); // sent twice
+  const both = (await Promise.all([add({ name: 'G' }), add({ name: 'H' })])).flat();
+  assert.deepEqual(both.map((r) => r.si).sort(), [503, 504]);
+  assert.equal((await call(certs, 'GET', { q: '?verify=' + a.no, pass: '' }))[1].cert.si, a.si);
+  const order = (await all()).map((r) => r.no).reverse();
+  assert.deepEqual((await call(certs, 'PUT', { body: { order } }))[1], { count: order.length });
+  const si = new Map((await all()).map((r) => [r.no, r.si]));
+  assert.deepEqual(order.map((no) => si.get(no)), order.map((_, i) => i + 1));
+  assert.equal((await add({ name: 'I' }))[0].si, order.length + 1);
+  assert.equal((await call(certs, 'PUT', { body: { order }, pass: 'no', ip: '7.7.7.7' }))[0], 401);
+});
+test('certificates saved before there were SI numbers get one when the panel is opened', async () => {
+  const file = JSON.parse(await fs.readFile(process.env.SG_DATA, 'utf8'));
+  assert.ok(Object.keys(file.hash['sg:si']).length);
+  const old = path.join(os.tmpdir(), `sg-test-old-${process.pid}.json`);
+  for (const [k, v] of Object.entries(file.str)) if (k.startsWith('sg:no:')) { const { si, ...r } = JSON.parse(v); file.str[k] = JSON.stringify(r); }
+  delete file.hash['sg:si'];
+  await fs.writeFile(old, JSON.stringify(file));
+  const { execFileSync } = await import('node:child_process');
+  const code = `const c = await import('./api/certificates.js'); const g = async () => (await (await c.GET(new Request('http://x/api', { headers: { 'x-passcode': 'test-pass' } }))).json()).records.map((r) => r.si); console.log(JSON.stringify([await g(), await g()]))`;
+  const [one, two] = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, SG_DATA: old } }));
+  await fs.rm(old);
+  assert.deepEqual(one, one.map((_, i) => i + 1));
+  assert.deepEqual(two, one);
+});
 test('a thousand students at once all get their own number', async () => {
   const people = Array.from({ length: 1000 }, (_, i) => ({ ...winner, name: `Student ${i}` }));
   const [s, { records }] = await call(certs, 'POST', { body: { people } });
