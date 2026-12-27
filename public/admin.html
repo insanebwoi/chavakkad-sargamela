@@ -106,7 +106,6 @@
           <div class="res-head"><h3 id="secs-title">Sections</h3><span><button type="button" class="plain" id="secs-all">Select all</button><button type="button" class="plain" id="secs-none">Unselect all</button></span></div>
           <div id="prt-secs" role="group" aria-labelledby="secs-title"></div>
           <p class="line" id="prt-count"><b id="prt-picked"></b><button class="plain" type="button" id="prt-choose">Choose one by one</button></p>
-          <p class="help" id="prt-bare" hidden></p>
         </section>
         <section>
           <h2>What to print</h2>
@@ -139,8 +138,7 @@
             <div data-what="names">
               <h3>With the name</h3>
               <label class="tick"><input type="checkbox" id="top-lines" checked> Lines with the item, category and madrasa</label>
-              <label class="tick"><input type="checkbox" id="top-si" checked> SI number</label>
-              <label class="tick"><input type="checkbox" id="top-number"> Certificate number</label>
+              <label class="tick"><input type="checkbox" id="top-number" checked> Certificate number</label>
             </div>
           </div>
         </section>
@@ -211,7 +209,7 @@
         </section>
         <section>
           <h2>SI numbers</h2>
-          <p class="help">Every certificate gets the next number when it is saved, and keeps it. Before you print, you can number all of them again: 1, 2, 3 … section by section, the same order as printing.</p>
+          <p class="help">Only for your list and the Excel file, not on the certificate. Every student gets the next number when saved. You can number all of them again: 1, 2, 3 … section by section, the same order as printing.</p>
           <div class="save-row"><button class="btn" type="button" id="si-again">Number again from 1</button></div>
         </section>
         <section>

@@ -234,7 +234,7 @@ for (const t of TABS) $('tab-' + t).addEventListener('click', () => show(t));
 $('notice-go').addEventListener('click', () => show('set'));
 
 /* ── preview ── */
-const SAMPLE = { name: 'Name of the student', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'KNM/SM/2026/0000', si: 1 };
+const SAMPLE = { name: 'Name of the student', item: '29', position: '1', grade: 'A', madrasa: 'Name of the madrasa', no: 'KNM/SM/2026/0000' };
 /** A row of the form → one winner for each name written in it. */
 const namesOf = (row) => row.name.split('\n').map((n) => norm(n.replace(/^\s*\d+\s*[.)-]\s*/, ''))).filter(Boolean);
 const drafted = () => draft.flatMap((d) => namesOf(d).map((name) => ({ name, item, position: d.position, grade: d.grade, madrasa: listedName(norm(d.madrasa), settings?.madrasas) })));
@@ -256,10 +256,7 @@ function draw() {
       b.lastElementChild.textContent = set.length;
       b.setAttribute('aria-pressed', !!now.length && b.dataset.set === kind);
     }
-    const bare = picked().filter((r) => !r.si).length;
     $('prt-picked').textContent = selected.size ? `${many(selected.size, 'certificate')} selected` : 'No certificates selected';
-    $('prt-bare').hidden = !bare;
-    $('prt-bare').textContent = `${bare} of them ${bare === 1 ? 'has' : 'have'} no SI number yet. It comes when there is a connection.`;
     renderSections();
   }
   const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : printing ? inOrder(picked()) : [];
@@ -721,11 +718,12 @@ job('download', async () => {
   save(await toPdf(rs, design, 'full', { onProgress: progress }), safeName(rs.length === 1 ? `Sargamela Certificate - ${rs[0].name}` : `Sargamela Certificates - ${rs.length}`) + '.pdf');
   toast(`Downloaded ${many(rs.length, 'certificate')}.`);
 });
-const TICKS = { lines: 'top-lines', si: 'top-si', number: 'top-number' };
-const top = { ...TOP, ...store.get('top') };
+const TICKS = { lines: 'top-lines', number: 'top-number' };
+// 'top' is from when the certificate number was off unless ticked: only its other tick still counts
+const top = { ...TOP, lines: store.get('top')?.lines ?? TOP.lines, ...store.get('ticks') };
 for (const [what, id] of Object.entries(TICKS)) {
   $(id).checked = top[what];
-  $(id).addEventListener('change', () => ((top[what] = $(id).checked), store.set('top', top), draw()));
+  $(id).addEventListener('change', () => ((top[what] = $(id).checked), store.set('ticks', top), draw()));
 }
 /** The design with what was ticked for the top layer. */
 function layered() {
@@ -823,10 +821,10 @@ for (const id of ['s-save', 's-save2', 's-save3'])
     toast('Settings saved.');
   });
 
-/* SI numbers: given once by the server; here all of them can be given again, in the order of printing */
+/* SI numbers: given once by the server; here all of them can be given again, in the order of printing. They are for the team's list and are not on the certificate */
 job('si-again', async () => {
   if (!saved.length) return toast('There are no certificates yet.');
-  if (!confirm(`Give all ${many(saved.length, 'certificate')} a new SI number, 1 to ${saved.length}, section by section? Certificates you already printed will no longer match.`)) return;
+  if (!confirm(`Give all ${many(saved.length, 'certificate')} a new SI number, 1 to ${saved.length}, section by section?`)) return;
   await sync();
   if (waiting) throw new Error('This needs a connection, so that every change is sent first. Try again when you are online.');
   const { count } = await api('certificates', 'PUT', { order: inOrder(saved).map((r) => r.no) });
