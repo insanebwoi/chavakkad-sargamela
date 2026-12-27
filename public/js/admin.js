@@ -249,15 +249,17 @@ function draw() {
   const printing = tab === 'prt';
   if (printing) {
     const now = picked();
+    if (!now.every(SETS[kind])) kind = 'all'; // others were ticked one by one
     for (const b of $('prt-sets').children) {
       const set = saved.filter(SETS[b.dataset.set]);
       b.disabled = !set.length;
       b.lastElementChild.textContent = set.length;
-      b.setAttribute('aria-pressed', !!set.length && now.length === set.length && set.every((x) => selected.has(x.no)));
+      b.setAttribute('aria-pressed', !!now.length && b.dataset.set === kind);
     }
     $('prt-picked').textContent = selected.size ? `${many(selected.size, 'certificate')} selected` : 'No certificates selected';
+    renderSections();
   }
-  const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : printing ? picked() : [];
+  const list = tab === 'add' ? drafted() : tab === 'reg' ? (selected.size ? picked() : listed()) : printing ? inOrder(picked()) : [];
   previewed = list;
   shownAt = Math.min(Math.max(0, shownAt), Math.max(0, list.length - 1));
   const r = list[shownAt];
@@ -271,6 +273,46 @@ function draw() {
 }
 /** What can be chosen at once in Print. */
 const SETS = { all: () => true, places: (r) => r.position, grades: (r) => !r.position };
+let kind = 'all'; // which of them the ticks of the sections and items are about
+/* Sections and items in Print. The boxes show what is selected; `off` remembers what was unticked, for when the kind changes. */
+const off = new Set(); // items
+const opened = new Set(); // sections that show their items
+let ours = ''; // the selection as Print left it; if it was changed elsewhere, `off` no longer counts
+const place = new Map(SARGAMELA.categories.flatMap((c) => SARGAMELA.events.filter((e) => e[1] === c.id)).map((e, i) => [e[0], i]));
+/** Section by section, item by item, the first before the second: ready to hand out. */
+const inOrder = (rs) => [...rs].sort((a, b) => place.get(a.item) - place.get(b.item) || (a.position || 9) - (b.position || 9) || (a.grade || 'Z').localeCompare(b.grade || 'Z'));
+function renderSections() {
+  const can = saved.filter(SETS[kind]);
+  const box = (rs, attr, name, more, cls = '') => {
+    const n = rs.filter((r) => selected.has(r.no)).length;
+    return `<div class="sec${cls}${rs.length ? '' : ' off'}"><label><input type="checkbox" ${attr}${rs.length && n === rs.length ? ' checked' : ''}${n && n < rs.length ? ' data-some' : ''}${rs.length ? '' : ' disabled'}><b>${esc(name)}</b><small>${n} of ${rs.length}</small></label>${more}</div>`;
+  };
+  const at = document.activeElement?.closest?.('#prt-secs') && document.activeElement.dataset;
+  $('prt-secs').innerHTML = SARGAMELA.categories.filter((c) => saved.some((r) => categoryOf(r.item)?.id === c.id)).map((c) => {
+    const open = opened.has(c.id);
+    const mine = can.filter((r) => categoryOf(r.item)?.id === c.id);
+    const items = SARGAMELA.events.filter((e) => e[1] === c.id && saved.some((r) => r.item === e[0]));
+    return box(mine, `data-sec="${c.id}"`, c.en, `<button type="button" class="plain" data-only="${c.id}"${mine.length ? '' : ' disabled'} aria-label="Only ${c.en}">Only this</button><button type="button" class="plain" data-open="${c.id}" aria-expanded="${open}" aria-label="Items of ${c.en}">${open ? 'Hide' : 'Items'}</button>`)
+      + (open ? items.map((e) => box(mine.filter((r) => r.item === e[0]), `data-item="${e[0]}"`, e[3], '', ' item')).join('') : '');
+  }).join('') || '<p class="empty">Sections appear here once students are saved in “Add students”.</p>';
+  for (const b of $('prt-secs').querySelectorAll('[data-some]')) b.indeterminate = true;
+  if (at) for (const k of ['sec', 'item', 'only', 'open']) if (at[k]) $('prt-secs').querySelector(`[data-${k}="${at[k]}"]`)?.focus();
+  $('secs-all').disabled = $('secs-none').disabled = !saved.length;
+}
+/** Ticks or unticks items; the kind chosen above still holds. */
+function tick(items, on) {
+  if (ours !== [...selected].sort().join()) off.clear();
+  for (const i of items) on ? off.delete(i) : off.add(i);
+  for (const r of saved) if (items.has(r.item)) on && SETS[kind](r) ? selected.add(r.no) : selected.delete(r.no);
+  chosen();
+}
+function chosen() {
+  ours = [...selected].sort().join();
+  shownAt = 0;
+  renderRegister();
+  draw();
+}
+const itemsOf = (test) => new Set(SARGAMELA.events.filter(test).map((e) => e[0]));
 const markNow = () => {
   for (const tr of $('rows').children) tr.classList.toggle('now', tab === 'reg' && tr.dataset.no === previewed[shownAt]?.no);
 };
@@ -687,19 +729,35 @@ function layered() {
 }
 job('do-print', async () => {
   const names = what === 'names';
-  const pdf = await toPdf(need(), layered(), names ? 'print' : 'full', { paper: paper(), shift: shift(), onProgress: progress });
+  const pdf = await toPdf(inOrder(need()), layered(), names ? 'print' : 'full', { paper: paper(), shift: shift(), onProgress: progress });
   print(pdf, names ? 'Put the ready-printed sheets in the printer. ' : '');
 });
 $('prt-choose').addEventListener('click', () => show('reg'));
 $('prt-sets').addEventListener('click', (e) => {
-  const set = SETS[e.target.closest('[data-set]')?.dataset.set];
+  const set = e.target.closest('[data-set]')?.dataset.set;
   if (!set) return;
+  if (ours !== [...selected].sort().join() || saved.every((r) => off.has(r.item))) off.clear();
+  kind = set;
   selected.clear();
-  for (const r of saved.filter(set)) selected.add(r.no);
-  shownAt = 0;
-  renderRegister();
-  draw();
+  for (const r of saved) if (SETS[kind](r) && !off.has(r.item)) selected.add(r.no);
+  chosen();
 });
+$('prt-secs').addEventListener('change', (e) => {
+  const { sec, item: one } = e.target.dataset;
+  tick(itemsOf((x) => (sec ? x[1] === sec : x[0] === one)), e.target.checked);
+});
+$('prt-secs').addEventListener('click', (e) => {
+  const { only, open } = e.target.dataset;
+  if (open) {
+    opened.has(open) ? opened.delete(open) : opened.add(open);
+    renderSections();
+  } else if (only) {
+    tick(itemsOf((x) => x[1] !== only), false);
+    tick(itemsOf((x) => x[1] === only), true);
+  }
+});
+$('secs-all').addEventListener('click', () => tick(itemsOf(() => true), true));
+$('secs-none').addEventListener('click', () => tick(itemsOf(() => true), false));
 
 /* ── settings ── */
 const FIELDS = [['s-name1', 'name1'], ['s-name2', 'name2'], ['s-complex', 'complex'], ['s-mad', 'madrasas'], ['s-date', 'date'], ['s-venue', 'venue'], ['s-footer', 'footer']];

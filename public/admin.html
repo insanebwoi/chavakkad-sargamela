@@ -101,9 +101,11 @@
         <section>
           <h2>Students</h2>
           <div class="pick" id="prt-sets" role="group" aria-label="Which students">
-            <button type="button" data-set="all">All students <small></small></button><button type="button" data-set="places">1st, 2nd, 3rd <small></small></button><button type="button" data-set="grades">Grade only <small></small></button>
+            <button type="button" data-set="all">All <small></small></button><button type="button" data-set="places">1st, 2nd, 3rd <small></small></button><button type="button" data-set="grades">Grade only <small></small></button>
           </div>
-          <p class="line"><b id="prt-picked"></b><button class="plain" type="button" id="prt-choose">Choose one by one</button></p>
+          <div class="res-head"><h3 id="secs-title">Sections</h3><span><button type="button" class="plain" id="secs-all">Select all</button><button type="button" class="plain" id="secs-none">Unselect all</button></span></div>
+          <div id="prt-secs" role="group" aria-labelledby="secs-title"></div>
+          <p class="line" id="prt-count"><b id="prt-picked"></b><button class="plain" type="button" id="prt-choose">Choose one by one</button></p>
         </section>
         <section>
           <h2>What to print</h2>

@@ -131,7 +131,17 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .mm { width: 130px; }
 #prt-sets small { margin-left: 4px; opacity: .75; }
 #prt-sets button:disabled { opacity: .45; }
-#prt-sets + .line { margin: 12px 0 0; }
+#prt-count { margin: 14px 0 0; }
+#prt .res-head > span { display: flex; gap: 16px; }
+.sec { display: flex; align-items: center; gap: 4px 16px; border-bottom: 1px solid var(--line); }
+.sec label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.sec label b { font-weight: 500; }
+.sec label small { color: var(--muted); white-space: nowrap; }
+.sec input { flex: none; }
+.sec.item { padding-left: 28px; }
+.sec.item label { min-height: 42px; }
+.sec.item b { font-weight: 400; }
+.sec.off { opacity: .5; }
 .tick + .pick { margin-top: 16px; }
 .pick ~ .help { margin: 12px 0 0; }
 #do-print { width: 100%; min-height: 54px; margin-top: 18px; font-size: 18px; }
