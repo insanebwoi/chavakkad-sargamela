@@ -3,21 +3,21 @@
 import { SARGAMELA } from './events.js';
 import { itemName, categoryName, save, safeName } from './cert-render.js';
 import { madrasaName } from './madrasas.js';
-import { caption, entriesOf, mark, toJpeg } from './poster-render.js';
-import { paintResult } from './result-render.js';
+import { caption, entriesOf, mark, paintResults, toJpeg } from './poster-render.js';
+import { resultsPdf } from './results-pdf.js';
 import { sharePoster } from './photo.js';
 
 const T = {
   ml: {
     other: 'English', navCert: 'സർട്ടിഫിക്കറ്റ്', navResults: 'ഫലം', navFrame: 'ഫ്രെയിം', navPoster: 'പോസ്റ്റർ', knm: 'കേരള നദ്‌വത്തുൽ മുജാഹിദീൻ', zone: 'ചാവക്കാട് സോണൽ കമ്മിറ്റി',
-    heading: 'മത്സരഫലം', none: 'ഫലം പ്രസിദ്ധീകരിക്കുമ്പോൾ ഇവിടെ കാണാം.', back: 'എല്ലാ ഫലങ്ങളും', photo: 'ഫോട്ടോ',
+    heading: 'മത്സരഫലം', none: 'ഫലം പ്രസിദ്ധീകരിക്കുമ്പോൾ ഇവിടെ കാണാം.', back: 'എല്ലാ ഫലങ്ങളും', full: 'മുഴുവൻ ഫലവും ഡൗൺലോഡ് ചെയ്യുക (PDF)', making: 'PDF തയ്യാറാക്കുന്നു…', noPdf: 'PDF തയ്യാറാക്കാനായില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കുക.', photo: 'ഫോട്ടോ',
     share: 'വാട്സ്ആപ്പിൽ അയക്കുക', download: 'ഡൗൺലോഡ്', loading: 'ഫലം എടുക്കുന്നു…',
     down: 'ഫലം ഇപ്പോൾ കാണിക്കാനായില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.', gone: 'ഈ ഇനത്തിന്റെ ഫലം ഇപ്പോൾ ലഭ്യമല്ല.',
     file: 'പോസ്റ്റർ തയ്യാറാക്കാനായില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കുക.', saved: 'പോസ്റ്റർ ഡൗൺലോഡ് ചെയ്തു, സന്ദേശം കോപ്പി ചെയ്തു. രണ്ടും വാട്സ്ആപ്പിൽ ചേർക്കുക.',
   },
   en: {
     other: 'മലയാളം', navCert: 'Certificate', navResults: 'Results', navFrame: 'Frame', navPoster: 'Poster', knm: 'Kerala Nadvathul Mujahideen', zone: 'Chavakkad Zonal Committee',
-    heading: 'Results', none: 'Results appear here once they are published.', back: 'All results', photo: 'Photo',
+    heading: 'Results', none: 'Results appear here once they are published.', back: 'All results', full: 'Download full results (PDF)', making: 'Making the PDF…', noPdf: 'The PDF could not be made. Check the internet and try again.', photo: 'Photo',
     share: 'Send on WhatsApp', download: 'Download', loading: 'Getting the results…',
     down: 'The results could not be shown just now. Try again in a little while.', gone: 'The result of this item is not available now.',
     file: 'The poster could not be made. Check the internet and try again.', saved: 'The poster is downloaded and the message is copied. Attach both in WhatsApp.',
@@ -49,6 +49,7 @@ function render() {
   $('one').hidden = !now;
   if (!info) return;
   $('none').hidden = results.length > 0;
+  $('full').hidden = !results.length;
   $('items').innerHTML = SARGAMELA.categories.map((c) => {
     const mine = SARGAMELA.events.filter((e) => e[1] === c.id).map((e) => results.find((r) => r.item === e[0])).filter(Boolean);
     return mine.length ? `<h2>${c[lang]}</h2><ul class="won-list">${mine.map((r) => `<li><a href="/results?item=${r.item}" data-i="${r.item}"><b>${esc(itemName(r.item, lang))}</b>${entries(r).map((e) => `<span><i class="p${e.position}">${e.position}</i>${esc(who(e)[0])}</span>`).join('')}${r.photo ? `<small>${T[lang].photo}</small>` : ''}</a></li>`).join('')}</ul>` : '';
@@ -96,7 +97,7 @@ async function go(focus) {
   const r = now;
   try {
     const canvas = document.createElement('canvas');
-    await paintResult(canvas, r.item, entries(r), r.photo && (await photoOf(r)));
+    await paintResults(canvas, r.item, entries(r), info, r.photo && (await photoOf(r)));
     const blob = await toJpeg(canvas);
     if (mine !== turn) return;
     poster = blob;
@@ -125,6 +126,22 @@ $('one').addEventListener('click', async (e) => {
   if (act === 'download') return save(poster, name);
   const text = caption(info, [`*${itemName(now.item, lang)} · ${categoryName(now.item, lang)}*`, ...entries(now).map((x) => `${mark(x.position)} ${who(x).filter(Boolean).join(' – ')}`), '', `${location.origin}/results?item=${now.item}`], lang);
   if ((await sharePoster(poster, name, text, save)) === 'saved') say('saved');
+});
+
+/** Every published result in one file, in the language of the page. */
+$('full').addEventListener('click', async () => {
+  $('full').disabled = true;
+  $('full').textContent = T[lang].making;
+  say('');
+  try {
+    const list = SARGAMELA.events.map((e) => results.find((r) => r.item === e[0])).filter(Boolean).map((r) => ({ item: r.item, entries: entries(r) }));
+    save(await resultsPdf(list, info, lang), 'Madrasa Sargamela Results.pdf');
+  } catch (e) {
+    console.error(e);
+    say('noPdf', true);
+  }
+  $('full').disabled = false;
+  $('full').textContent = T[lang].full;
 });
 
 /* ── start ── */

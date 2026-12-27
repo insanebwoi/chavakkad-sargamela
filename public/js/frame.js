@@ -1,7 +1,7 @@
 // The common photo frame: anyone puts a photo in it, and only their name stands at the bottom. The photo stays on the device.
 import { save, safeName } from './cert-render.js';
 import { H, W, toJpeg } from './poster-render.js';
-import { BOX, drawFramed, frameWith, paintFrame } from './result-render.js';
+import { BOX, drawFramed, frameWith, paintFrame } from './frame-render.js';
 import { fitShot, openPhoto, photoWindow, sharePoster, turnShot } from './photo.js';
 import { settings } from './nav.js';
 

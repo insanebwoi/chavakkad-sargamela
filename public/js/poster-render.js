@@ -1,6 +1,7 @@
 // Draws the congratulation posters. One system for both kinds: a sheet of three columns, a photo as it was taken, one plain
 // colour for the place, and the place itself as the one huge thing. Every text starts on a column line.
-// One winner alone, or the first, second and third of one item. The poster is always in Malayalam.
+// One winner alone, or the first, second and third of one item, with or without a photo from the event above them. The poster
+// is always in Malayalam. The public results, the Results tab and the Posters tab all use these same drawings.
 // Positions are pixels on a 1620 × 2025 sheet (4:5, for WhatsApp and Instagram).
 import { SARGAMELA } from './events.js';
 import { positionText } from './cert-render.js';
@@ -9,11 +10,12 @@ import { madrasaName } from './madrasas.js';
 export const W = 1620;
 export const H = 2025;
 export const FRAME = { w: 540, h: 675 }; // the shape of every photo; drawn bigger or smaller on the posters
+export const TOP = { x: 0, y: 0, w: W, h: 930 }; // the event photo of a result
 export const MOST = 5; // winners that fit side by side on a results poster
 export const INK = '#231f20';
 export const BLUE = '#1d4792';
 // the colour of a place, and its light shade behind a cut-out student or a drawn figure
-const TONE = {
+export const TONE = {
   first: { block: '#ea4c46', soft: '#f9d3cd' },
   second: { block: '#1e9e5a', soft: '#c9e8d3' },
   third: { block: '#68348c', soft: '#dccde8' },
@@ -189,6 +191,12 @@ const ONE = COL - LEFT * 2; // the width of the last column's text
 export const thin = (size, more) => ({ size, weight: 300, maxWidth: WIDE, maxLines: 1, ...more });
 export const heavy = (size, more) => ({ size, weight: 900, face: HEAVY, maxWidth: WIDE, maxLines: 1, ...more });
 const MONTHS = ['ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മെയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'];
+/** 2026-12-25 → 2026 ഡിസംബർ 25, or 25 December 2026. Nothing when there is no date. */
+export function day(date, lang) {
+  const [y, m, d] = (date || '').split('-').map(Number);
+  if (!y) return '';
+  return lang === 'en' ? new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : `${y} ${MONTHS[m - 1]} ${d}`;
+}
 /** A white sheet with what every poster carries at its foot, one thing in each column: title; complex, date and place; logos. */
 async function start(canvas, info) {
   const [logos, title] = await art();
@@ -206,8 +214,7 @@ async function start(canvas, info) {
   c.drawImage(title, X[0] - 5, middle - th / 2, 400, th);
   const lh = (ONE * logos.height) / logos.width;
   c.drawImage(logos, X[2], middle - lh / 2, ONE, lh);
-  const [y, m, d] = (info.date || '').split('-').map(Number);
-  const lines = [info.complex, y && `${y} ${MONTHS[m - 1]} ${d}`, tidy((info.venue || '').replace(/\n/g, ', '))].filter(Boolean);
+  const lines = [info.complex, day(info.date), tidy((info.venue || '').replace(/\n/g, ', '))].filter(Boolean);
   lines.forEach((text, i) => write(c, text, X[1], middle + 14 + (i - (lines.length - 1) / 2) * 45, thin(37, { maxWidth: COL - 36 }), INK));
   return c;
 }
@@ -235,54 +242,126 @@ export async function paintPoster(canvas, winner, look, info) {
 }
 export const toneOf = (winner) => RESULT[resultOf(winner)];
 
-/** rows: up to five { position, big, small, shot }, in order. Everyone stands on the podium, the first in the middle. */
-export async function paintResults(canvas, item, rows, info) {
+/**
+ * rows: { position, big, small, shot }, in order, as from entriesOf. Everyone stands on the podium, the first in the middle; when
+ * there are more than MOST, those who share a place share its column. photo: the event photo, a shot being placed in TOP, 'hole'
+ * to leave its window open, or nothing.
+ */
+export async function paintResults(canvas, item, rows, info, photo) {
   const c = await start(canvas, info);
   const it = items.get(item);
   const looks = (row) => row.avatar || avatarFor(item);
-  if (rows.length === 1) return alone(c, { ...rows[0], item: it.ml, cat: it.cat, avatar: looks(rows[0]) }, toneOfPlace(rows[0].position), String(rows[0].position));
-  write(c, `${it.cat}  ·  മത്സരഫലം`, X[0], 142, thin(58, { maxWidth: COL * 2 - LEFT }), INK);
-  if (rows.length > 2) write(c, 'അഭിനന്ദനങ്ങൾ', X[2], 142, thin(64, { maxWidth: ONE }), INK);
-  write(c, it.ml, X[0], 302, heavy(150), BLUE);
+  if (!photo && rows.length === 1) return alone(c, { ...rows[0], item: it.ml, cat: it.cat, avatar: looks(rows[0]) }, toneOfPlace(rows[0].position), String(rows[0].position));
+  const heading = photo ? 1016 : 142;
+  write(c, `${it.cat}  ·  മത്സരഫലം`, X[0], heading, thin(58, { maxWidth: COL * 2 - LEFT }), INK);
+  if (photo || rows.length > 2) write(c, 'അഭിനന്ദനങ്ങൾ', X[2], heading, thin(64, { maxWidth: ONE }), INK);
+  write(c, it.ml, X[0], photo ? 1150 : 302, heavy(photo ? 124 : 150), BLUE);
 
   const by = (p) => rows.filter((r) => +r.position === p);
-  const row = by(1).length ? [...by(2), ...by(1), ...by(3)] : rows;
+  const people = rows.length > MOST ? [1, 2, 3].map(by).filter((l) => l.length) : rows.map((r) => [r]);
+  const at = (p) => people.filter(([r]) => +r.position === p);
+  const row = at(1).length ? [...at(2), ...at(1), ...at(3)] : people;
   const n = row.length;
-  // up to three fill the sheet's own columns; four or five share the width between the margins
+  const most = Math.max(1, ...row.map((l) => l.length));
+  // up to three fill the sheet's own columns, one beside a photo all of it; four or five share the width between the margins
   const full = n <= 3;
   const gap = full ? 0 : 20;
-  const col = full ? COL : (WIDE - gap * (n - 1)) / n;
+  const col = n === 1 && photo ? W : full ? COL : (WIDE - gap * (n - 1)) / n;
   const x0 = full ? 0 : LEFT;
   const inset = full ? LEFT : 0;
-  const ground = 1476;
-  const top = 384;
-  const step = 84;
-  const best = Math.min(...row.map((r) => +r.position));
-  const name = heavy(full ? 92 : 76, { maxWidth: col - inset - (full ? 20 : 4), maxLines: 2, twoScale: 1, step: 1.12, down: true });
-  const small = thin(full ? 46 : 38, { maxWidth: name.maxWidth, maxLines: 2, twoScale: 1, step: 1.2, down: true });
-  row.forEach((r, i) => {
+  const ground = photo ? 1420 : most > 1 ? 1180 : 1476;
+  const top = photo ? 1204 : 384;
+  const step = photo ? 26 : most > 1 ? 40 : 84;
+  const best = Math.min(...row.map(([r]) => +r.position));
+  row.forEach(([r], i) => {
     const x = x0 + i * (col + gap);
     const y = top + (r.position - best) * step;
     const tone = toneOfPlace(r.position);
-    const photo = (col * FRAME.h) / FRAME.w;
-    c.fillStyle = TONE[tone].block;
-    c.fillRect(x, y + photo - 1, col, ground - y - photo + 1);
-    place(c, x, y, col, r.shot, looks(r), tone);
+    const wide = most > 1 && !photo ? col * 0.76 : col; // lower figures leave room for the names
+    const high = photo ? 0 : (wide * FRAME.h) / FRAME.w;
     const from = x + (inset || 24);
-    numeral(c, String(r.position), from, ground - 36, x + col - from - 24, ground - y - photo - 72);
+    c.fillStyle = TONE[tone].block;
+    c.beginPath();
+    if (photo) c.roundRect(x, y, col, ground - y, [0, Math.min(col, COL) * 0.2, 0, 0]);
+    else c.rect(x, y + high - 1, col, ground - y - high + 1);
+    c.fill();
+    if (!photo) place(c, x, y, wide, r.shot, looks(r), tone);
+    numeral(c, String(r.position), from, ground - (photo ? 30 : 36), x + col - from - 24, ground - y - high - (photo ? 60 : 72));
   });
   if (n === 2) {
-    // the third column is not left empty: it carries the congratulations
+    // the third column is not left empty: it carries the congratulations, or beside a photo, where they are above, only its colour
     const y = top + step * 2;
     c.fillStyle = BLUE;
     c.beginPath();
-    c.roundRect(COL * 2, y, COL, ground - y, [0, CURVE, 0, 0]);
+    c.roundRect(COL * 2, y, COL, ground - y, [0, photo ? COL * 0.2 : CURVE, 0, 0]);
     c.fill();
-    write(c, 'അഭിനന്ദനങ്ങൾ', X[2], ground - 40, thin(64, { maxWidth: ONE }), '#fff');
+    if (!photo) write(c, 'അഭിനന്ദനങ്ങൾ', X[2], ground - 40, thin(64, { maxWidth: ONE }), '#fff');
   }
-  // names start on one line, and so do the madrasas
-  const under = Math.max(...row.map((r, i) => write(c, r.big, x0 + i * (col + gap) + inset, ground + 108, name, BLUE)));
-  row.forEach((r, i) => r.small && write(c, r.small, x0 + i * (col + gap) + inset, under + 84, small, INK));
+  // names start on one line, and so do the madrasas; those who share a column are smaller, one under the other
+  const maxWidth = col - inset - (full ? 20 : 4);
+  const lone = n === 1 && most === 1; // beside a photo; its name has the whole width
+  const k = (lone ? 1.7 : photo ? 0.84 : 1) * (most > 1 ? Math.min(0.62, 2.6 / most) : 1);
+  const name = heavy((full ? 92 : 76) * k, { maxWidth, maxLines: most > 1 ? 1 : 2, twoScale: 1, step: 1.12, down: true });
+  const small = thin((full ? 46 : 38) * (most > 1 ? Math.max(k, 0.5) : lone ? 1.25 : photo ? 0.9 : 1), { maxWidth, maxLines: most > 1 ? 1 : 2, twoScale: 1, step: 1.2, down: true });
+  const text = (i) => x0 + i * (col + gap) + inset;
+  if (most > 1) {
+    const room = (1810 - ground) / most;
+    row.forEach((l, i) => l.forEach((r, j) => {
+      const y = ground + room * j + name.size;
+      write(c, r.big, text(i), y, name, BLUE);
+      if (r.small) write(c, r.small, text(i), y + small.size * 1.25, small, INK);
+    }));
+  } else {
+    const under = Math.max(...row.map(([r], i) => write(c, r.big, text(i), ground + (lone ? 170 : photo ? 92 : 108), name, BLUE)));
+    row.forEach(([r], i) => r.small && write(c, r.small, text(i), under + (lone ? 100 : photo ? 66 : 84), small, INK));
+  }
+  if (!photo) return;
+  const window = new Path2D();
+  window.roundRect(TOP.x, TOP.y, TOP.w, TOP.h, [0, CURVE, 0, 0]);
+  c.fillStyle = BLUE;
+  c.fillRect(TOP.x, TOP.y, TOP.w, TOP.h);
+  c.save();
+  if (photo === 'hole') {
+    c.globalCompositeOperation = 'destination-out';
+    c.fill(window);
+  } else {
+    c.clip(window);
+    placeIn(c, photo, TOP);
+  }
+  c.restore();
+}
+/** Everything of a result but the photo, to lay over one that is being placed. */
+export async function resultOver(item, rows, info) {
+  const canvas = document.createElement('canvas');
+  await paintResults(canvas, item, rows, info, 'hole');
+  return canvas;
+}
+
+/* ── photos in a window ── */
+/** what: a shot { photo, zoom, ox, oy, frame }, or a picture, which fills the box. */
+export function placeIn(c, what, box) {
+  if (!what) return;
+  c.save();
+  c.beginPath();
+  c.rect(box.x, box.y, box.w, box.h);
+  c.clip();
+  const pic = what.photo || what;
+  const s = what.photo ? cover(what) * what.zoom : Math.max(box.w / pic.width, box.h / pic.height);
+  const [w, h] = [pic.width * s, pic.height * s];
+  c.drawImage(pic, box.x + (box.w - w) / 2 + (what.ox || 0), box.y + (box.h - h) / 2 + (what.oy || 0), w, h);
+  c.restore();
+}
+/** Only the part of an event photo that is on the poster, as a small enough JPEG data URL. */
+export function cutPhoto(shot) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: TOP.w, height: TOP.h });
+  const c = canvas.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  placeIn(c, shot, TOP);
+  for (let q = 0.86; q > 0.2; q -= 0.08) {
+    const data = canvas.toDataURL('image/jpeg', q);
+    if (data.length < 880_000) return data;
+  }
+  throw new Error('That photo could not be made small enough. Try another one.');
 }
 export const toJpeg = (canvas) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('The poster could not be made.'))), 'image/jpeg', 0.92));
 
@@ -307,8 +386,9 @@ export function entriesOf(records, item, madrasas) {
   records.forEach((r, i) => {
     if ((r.item || item) !== item || !r.position) return;
     const key = isGroup(item) ? `${item}|${r.position}|${r.madrasa}` : r.no || String(i);
-    const e = out.get(key) || { key, position: r.position, from: r.madrasa, madrasa: withMadrasa(madrasaName(r.madrasa, 'ml', madrasas)), names: [] };
+    const e = out.get(key) || { key, position: r.position, from: r.madrasa, madrasa: withMadrasa(madrasaName(r.madrasa, 'ml', madrasas)), names: [], nos: [] };
     e.names.push(r.name);
+    e.nos.push(r.no); // not known on the public pages
     out.set(key, e);
   });
   return [...out.values()].sort((a, b) => a.position - b.position).map((e) => {

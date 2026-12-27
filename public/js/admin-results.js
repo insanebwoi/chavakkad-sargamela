@@ -1,8 +1,9 @@
 // The Results tab: for every item with winners, whether the public sees its result, and its photo from the event.
 import { SARGAMELA } from './events.js';
-import { itemName, categoryName, save, safeName } from './cert-render.js';
-import { caption, entriesOf, mark, toJpeg } from './poster-render.js';
-import { TOP, cutPhoto, drawFramed, paintResult, resultOver } from './result-render.js';
+import { certLink, itemName, categoryName, save, safeName } from './cert-render.js';
+import { TOP, caption, cutPhoto, entriesOf, mark, paintResults, resultOver, toJpeg } from './poster-render.js';
+import { drawFramed } from './frame-render.js';
+import { resultsPdf } from './results-pdf.js';
 import { fitShot, openPhoto, photoWindow, sharePoster, turnShot } from './photo.js';
 
 /** results(): how each item stands; keep(change…): saves changes to them; photoOf(item, v) → the photo as a data URL. */
@@ -60,6 +61,7 @@ export function resultsTab({ $, esc, toast, records, info, results, keep, keepFr
     }
     const n = all.filter((i) => state(i).show).length;
     $('res-count').textContent = all.length ? `${n} of ${all.length} ${all.length === 1 ? 'item' : 'items'} public` : '';
+    $('res-full').hidden = !all.some((i) => entries(i).length);
     $('res-acts').hidden = $('poster-sheet').hidden = !item;
     if (!item) return;
     const s = state(item);
@@ -71,7 +73,7 @@ export function resultsTab({ $, esc, toast, records, info, results, keep, keepFr
     preview();
   }
   async function make(canvas) {
-    await paintResult(canvas, item, entries(), side === 'photo' ? await picture(item) : null);
+    await paintResults(canvas, item, entries(), info(), side === 'photo' ? await picture(item) : null);
   }
   async function preview() {
     const mine = ++turn;
@@ -131,7 +133,7 @@ export function resultsTab({ $, esc, toast, records, info, results, keep, keepFr
     const file = $('res-file').files[0];
     if (!file || !item) return;
     toast('Opening the photo…');
-    const [next, over] = await Promise.all([openPhoto(file, TOP, 2600), resultOver(item, entries())]);
+    const [next, over] = await Promise.all([openPhoto(file, TOP, 2600), resultOver(item, entries(), info())]);
     toast('');
     [target, shot, top] = [item, next, over];
     $('ev-title').textContent = `${itemName(target)}, ${categoryName(target)}`;
@@ -160,6 +162,16 @@ export function resultsTab({ $, esc, toast, records, info, results, keep, keepFr
   $('res-frame').addEventListener('change', guard(() => keepFrame($('res-frame').checked)));
 
   /* out */
+  $('res-pdf').addEventListener('click', guard(async () => {
+    const b = $('res-pdf');
+    b.disabled = true;
+    try {
+      const list = listed().filter((i) => entries(i).length).map((i) => ({ item: i, entries: entries(i) }));
+      save(await resultsPdf(list, info(), 'ml', (no) => certLink({ no }, info())), 'Madrasa Sargamela Results.pdf');
+    } finally {
+      b.disabled = false;
+    }
+  }));
   const name = () => safeName(`Sargamela Results - ${itemName(item)} ${categoryName(item)}`) + '.jpg';
   const poster = async () => {
     const canvas = document.createElement('canvas');

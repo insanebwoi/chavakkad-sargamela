@@ -144,6 +144,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .sec.item b { font-weight: 400; }
 .sec.off { opacity: .5; }
 .tick + .pick { margin-top: 16px; }
+#res-full .help { margin: 8px 0 0; }
 .pick ~ .help { margin: 12px 0 0; }
 #do-print { width: 100%; min-height: 54px; margin-top: 18px; font-size: 18px; }
 #prt-more { margin-top: 24px; padding-top: 20px; border-top: 1.5px solid var(--line); outline: none; }

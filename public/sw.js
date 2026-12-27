@@ -4,11 +4,11 @@
 const FILES = [
   '/', '/admin', '/frame', '/poster', '/results',
   '/css/admin.css', '/css/base.css', '/css/public.css',
-  '/js/admin-posters.js', '/js/admin-results.js', '/js/admin.js', '/js/cert-pdf.js', '/js/cert-render.js', '/js/events.js', '/js/frame.js', '/js/import-list.js', '/js/ink.js', '/js/madrasas.js',
-  '/js/nav.js', '/js/offline.js', '/js/photo.js', '/js/poster-render.js', '/js/poster.js', '/js/public.js', '/js/result-render.js', '/js/results.js', '/js/rules.js',
+  '/js/admin-posters.js', '/js/admin-results.js', '/js/admin.js', '/js/cert-pdf.js', '/js/cert-render.js', '/js/events.js', '/js/frame-render.js', '/js/frame.js', '/js/import-list.js', '/js/ink.js', '/js/madrasas.js',
+  '/js/nav.js', '/js/offline.js', '/js/photo.js', '/js/poster-render.js', '/js/poster.js', '/js/public.js', '/js/results-pdf.js', '/js/results.js', '/js/rules.js',
   '/assets/fonts/anek-sc-latin.woff2', '/assets/fonts/anek-sc-ml.woff2', '/assets/fonts/dhikk-extrablack.woff2', '/assets/fonts/montserrat-extrabold.woff2', '/assets/fonts/montserrat-medium.woff2', '/assets/fonts/poppins-bold.woff2',
   '/assets/fonts/poppins-extrabold.woff2', '/assets/fonts/poppins-medium.woff2', '/assets/fonts/poppins-regular.woff2', '/assets/fonts/poppins-semibold.woff2',
-  '/assets/img/favicon.svg', '/assets/img/initials.svg', '/assets/img/logos.webp', '/assets/img/block-1.webp', '/assets/img/block-2.webp', '/assets/img/block-3.webp', '/assets/img/tower-1.webp', '/assets/img/tower-2.webp', '/assets/img/tower-3.webp', '/assets/img/tiles-300dpi.jpg', '/assets/img/tiles-preview.webp', '/assets/img/tiles.svg', '/assets/img/title.webp',
+  '/assets/img/favicon.svg', '/assets/img/initials.svg', '/assets/img/logos.webp', '/assets/img/tiles-300dpi.jpg', '/assets/img/tiles-preview.webp', '/assets/img/tiles.svg', '/assets/img/title.webp',
 ];
 // for photos on posters: removing the background, and opening iPhone photos
 const TOOLS = [

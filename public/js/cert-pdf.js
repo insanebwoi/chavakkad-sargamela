@@ -8,6 +8,7 @@
  * (alpha and color are zlib-compressed). Text is drawn by the browser, so Malayalam always joins correctly.
  * A page is a list of { image, x, y, w, h, opacity? } in points from its top-left corner.
  * { link, x, y, w, h } makes that part of the page open a web address when it is tapped.
+ * paper is a4() or one of PAPER, for a certificate; with paper.bare the pages are the paper itself, and nothing is moved.
  */
 
 /** The size of the certificate, 11 × 7.8 inches, in PDF points. tools/build_tiles.py has the same size for the press. */
@@ -29,8 +30,8 @@ export async function deflate(data) {
 }
 
 export async function buildPdf(pages, title = 'Certificates', paper = PAGE) {
-  const left = paper.w - PAGE.w - (paper.margin || 0);
-  const foot = (paper.h - PAGE.h) / 2;
+  const left = paper.bare ? 0 : paper.w - PAGE.w - (paper.margin || 0);
+  const foot = paper.bare ? paper.h - PAGE.h : (paper.h - PAGE.h) / 2;
   const enc = new TextEncoder();
   const parts = [];
   let offset = 0;
@@ -102,8 +103,14 @@ export async function buildPdf(pages, title = 'Certificates', paper = PAGE) {
     pageIds.push(pageId);
     const xo = [];
     const gs = [];
+    const links = [];
     let ops = '';
     draws.forEach((d, i) => {
+      if (d.link) {
+        const at = [left + d.x, foot + PAGE.h - d.y - d.h, left + d.x + d.w, foot + PAGE.h - d.y].map(fmt).join(' ');
+        links.push(`<< /Type /Annot /Subtype /Link /Rect [${at}] /Border [0 0 0] /A << /S /URI /URI (${esc(d.link)}) >> >>`);
+        return;
+      }
       const id = imageId(d.image);
       xo.push(`/Im${i} ${id} 0 R`);
       let g = '';
@@ -118,7 +125,7 @@ export async function buildPdf(pages, title = 'Certificates', paper = PAGE) {
     obj(pageId, () =>
       push(
         `<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${fmt(paper.w)} ${fmt(paper.h)}] /Contents ${contentId} 0 R ` +
-          `/Resources << /XObject << ${xo.join(' ')} >>${gs.length ? ` /ExtGState << ${gs.join(' ')} >>` : ''} >> >>`,
+          `/Resources << /XObject << ${xo.join(' ')} >>${gs.length ? ` /ExtGState << ${gs.join(' ')} >>` : ''} >>${links.length ? ` /Annots [${links.join(' ')}]` : ''} >>`,
       ),
     );
   }

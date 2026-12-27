@@ -88,6 +88,7 @@ input[type="range"] { padding: 0; accent-color: var(--blue); }
 .p1 { background: var(--coral); }
 .p2 { background: var(--green); }
 .p3 { background: #68348c; }
+#full { margin: 14px 0 6px; }
 .back { display: inline-block; margin-top: 18px; padding: 8px 0; color: var(--blue); font-weight: 600; text-underline-offset: 4px; }
 .back::before { content: "‹ "; }
 #one h1 { margin-top: 6px; color: var(--blue); }
